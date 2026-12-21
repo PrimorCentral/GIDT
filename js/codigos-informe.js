@@ -50,6 +50,17 @@
     'NO ENTREGAN': ['ADUANAS', 'FESTIVO', 'PALETS PENDIENTES POR HUELGA', 'TEMPORAL NO ENTREGA', 'NO ENTREGAN SIN MOTIVO']
   };
 
+  // Texto que se ENSEÑA para algunos motivos cuando no coincide con el valor
+  // guardado en Supabase. El valor guardado no cambia (así los informes
+  // antiguos siguen funcionando); solo cambia lo que se lee en pantalla,
+  // en el PDF y en el Excel.
+  const TEXTO_VISIBLE_MOTIVO = {
+    'NO ENTREGAN SIN MOTIVO': 'OTROS MOTIVOS'
+  };
+  function textoMotivo(motivo) {
+    return TEXTO_VISIBLE_MOTIVO[motivo] || motivo;
+  }
+
   // Motivos "provisionales" que en el informe mensual se ven como OK
   // (todavía no son una incidencia cerrada).
   const MOTIVOS_PENDIENTES_INFORME = ['RETRASO PDTE CONFIRMAR', 'REVISANDO POSIBLE INCIDENCIA'];
@@ -104,5 +115,6 @@
 
   window.CODIGOS_INFORME = CODIGOS_INFORME;
   window.SUBMOTIVOS_POR_MOTIVO = SUBMOTIVOS_POR_MOTIVO;
+  window.textoMotivo = textoMotivo;
   window.codigoDeMotivos = codigoDeMotivos;
 })();

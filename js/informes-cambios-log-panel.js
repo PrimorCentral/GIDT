@@ -11,6 +11,7 @@
 // (informe-hoy.js), modalAlert (ui-modal.js).
 
 function iclogCap(motivo) {
+  motivo = textoMotivo(motivo);
   return motivo ? motivo.charAt(0) + motivo.slice(1).toLowerCase() : motivo;
 }
 

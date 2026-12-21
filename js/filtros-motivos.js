@@ -552,7 +552,7 @@
     return principales.map(m => {
       const opciones = (window.SUBMOTIVOS_POR_MOTIVO && window.SUBMOTIVOS_POR_MOTIVO[m]) || [];
       const submotivo = arr.find(x => opciones.includes(x));
-      return submotivo ? `${m} — ${submotivo}` : m;
+      return submotivo ? `${m} — ${textoMotivo(submotivo)}` : m;
     }).join(', ');
   }
 

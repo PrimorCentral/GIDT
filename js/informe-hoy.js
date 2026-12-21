@@ -381,7 +381,7 @@
             <td class="col-hora">${inc.tienda_hora_prevista ? inc.tienda_hora_prevista.slice(0,5) : '—'}</td>
             <td class="col-tienda">${inc.tienda_marca && inc.tienda_marca !== 'HABITUAL' && typeof badgeMarcaHtml === 'function' ? badgeMarcaHtml(inc.tienda_marca) : ''}${escapeHtml(inc.tienda_nombre || '—')}</td>
             <td class="col-tipo">${badgeTipo}</td>
-            <td class="col-motivo">${escapeHtml((inc.motivo || []).join(', '))}</td>
+            <td class="col-motivo">${escapeHtml((inc.motivo || []).map(textoMotivo).join(', '))}</td>
             <td class="col-obs">${escapeHtml(inc.observaciones || '')}</td>
           </tr>`;
       }).join('');

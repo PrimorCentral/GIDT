@@ -122,7 +122,7 @@
             { content: f.hora || '—', styles: { halign: 'center', textColor: [0, 0, 0] } },
             { content: f.tienda || '—', styles: { halign: 'center', fontStyle: 'bold', textColor: [0, 0, 0] } },
             { content: tipo ? (tipo.charAt(0) + tipo.slice(1).toLowerCase()) : 'Pendiente', styles: { halign: 'center', ...estilo } },
-            { content: (f.motivo || []).join('\n'), styles: { halign: 'center', ...estilo } },
+            { content: (f.motivo || []).map(textoMotivo).join('\n'), styles: { halign: 'center', ...estilo } },
             { content: f.observaciones || '', styles: { halign: 'center', fontStyle: 'italic', textColor: [0, 0, 0] } }
           ]);
         });
@@ -215,7 +215,7 @@
           const colorTipo = esGrave ? XLS_COLOR_BLANCO : XLS_COLOR_NEGRO;
           const negritaTipo = esGrave || esModerado;
 
-          const motivoTexto = (f.motivo || []).join('\n');
+          const motivoTexto = (f.motivo || []).map(textoMotivo).join('\n');
           const fila = hoja.addRow([]);
           if ((f.motivo || []).length > 1) fila.height = 14 * f.motivo.length;
 

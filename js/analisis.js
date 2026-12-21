@@ -840,7 +840,7 @@
         </div>
         <div class="detalle-fila-info">
           ${pillTipoIncidencia(i.tipo)}
-          ${(i.motivo || []).length ? `<span class="detalle-motivo">${(i.motivo || []).map(m => escapeHtml(capitalizar(m))).join(', ')}</span>` : ''}
+          ${(i.motivo || []).length ? `<span class="detalle-motivo">${(i.motivo || []).map(m => escapeHtml(capitalizar(textoMotivo(m)))).join(', ')}</span>` : ''}
           ${mostrarAgenciaPorFila ? pillAgenciaDetalle(i.agencia_nombre) : ''}
           ${mostrarTiendaPorFila ? pillTiendaDetalle(i.tienda_nombre) : ''}
         </div>
