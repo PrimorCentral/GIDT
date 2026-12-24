@@ -55,7 +55,8 @@
     });
   }
 
-  function modalConfirm(mensaje, { titulo = 'Confirmar', danger = false, textoOk = 'Aceptar', textoCancel = 'Cancelar', icono = '' } = {}) {
+  // esperaSegundos: el botón de aceptar sale apagado con una cuenta atrás.
+  function modalConfirm(mensaje, { titulo = 'Confirmar', danger = false, textoOk = 'Aceptar', textoCancel = 'Cancelar', icono = '', esperaSegundos = 0 } = {}) {
     return new Promise(resolve => {
       modalIconEl.style.display = icono ? '' : 'none';
       modalIconEl.textContent = icono;
@@ -71,10 +72,27 @@
       modalBtnOk.className = danger ? 'btn danger' : 'btn primary';
       _abrirModal();
 
+      // Cuenta atrás: hasta que termina no se puede pulsar el botón de aceptar.
+      let temporizador = null;
+      if (esperaSegundos > 0) {
+        let quedan = esperaSegundos;
+        modalBtnOk.disabled = true;
+        modalBtnOk.textContent = `${textoOk} (${quedan})`;
+        temporizador = setInterval(() => {
+          quedan--;
+          if (quedan > 0) { modalBtnOk.textContent = `${textoOk} (${quedan})`; return; }
+          clearInterval(temporizador);
+          modalBtnOk.disabled = false;
+          modalBtnOk.textContent = textoOk;
+        }, 1000);
+      }
+
       const onOk = () => { limpiar(); resolve(true); };
       const onCancel = () => { limpiar(); resolve(false); };
       function limpiar() {
         _cerrarModal();
+        clearInterval(temporizador);
+        modalBtnOk.disabled = false;
         modalTitleEl.classList.remove('modal-title-danger');
         modalOverlay.querySelector('.modal-box')?.classList.remove('modal-box-danger');
         modalBtnOk.removeEventListener('click', onOk);

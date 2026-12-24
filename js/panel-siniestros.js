@@ -848,12 +848,13 @@ function pintarBloqueEnvioAgencia(s) {
     if (tituloEl) tituloEl.textContent = 'Pendiente de enviar a la agencia';
     if (btnOmitir) btnOmitir.textContent = '🚫 Omitir envío';
     const sinFotos = !(s.fotos || []).length;
-    btn.disabled = sinFotos;
-    btn.title = sinFotos ? 'Añade al menos 1 foto para poder enviar' : '';
+    // Sin fotos también se puede enviar: al pulsar sale una advertencia.
+    btn.disabled = false;
+    btn.title = '';
     btn.textContent = '✉️ Enviar a agencia';
     const hace = psTextoHaceDias(s.creado_en);
     document.getElementById('psAvisoAgenciaTexto').textContent = sinFotos
-      ? `Creado ${hace}. Añade al menos 1 foto para poder enviar el correo de reclamación.`
+      ? `Creado ${hace} y todavía no se ha mandado el correo de reclamación. No tiene fotos.`
       : `Creado ${hace} y todavía no se ha mandado el correo de reclamación.`;
   }
 }
@@ -1118,10 +1119,6 @@ async function enviarCorreoAgenciaDesdePanel() {
     await modalAlert('Este siniestro no tiene agencia asignada.', { titulo: 'Sin agencia' });
     return;
   }
-  if (!(s.fotos || []).length) {
-    await modalAlert('Añade al menos 1 foto antes de enviar el correo a la agencia.', { titulo: 'Faltan fotos' });
-    return;
-  }
 
   const btn = document.getElementById('btnPsEnviarAgencia');
   const textoOriginal = btn.textContent;
@@ -1135,7 +1132,13 @@ async function enviarCorreoAgenciaDesdePanel() {
       return;
     }
 
-    const ok = await modalConfirm('¿Enviar el correo de reclamación a la agencia ahora?', { titulo: 'Enviar reclamación' });
+    // Sin fotos se puede enviar, pero avisando antes.
+    const ok = (s.fotos || []).length
+      ? await modalConfirm('¿Enviar el correo de reclamación a la agencia ahora?', { titulo: 'Enviar reclamación' })
+      : await modalConfirm(
+          'Este siniestro no tiene ninguna foto. El correo de reclamación llegará a la agencia sin fotos adjuntas.\n\n¿Quieres enviarlo igualmente?',
+          { titulo: 'Siniestro sin fotos', icono: '⚠️', textoOk: 'Enviar de todos modos', esperaSegundos: 5 }
+        );
     if (!ok) return;
 
     btn.disabled = true;
@@ -1279,7 +1282,7 @@ async function reenviarActualizacionDesdePanel() {
       return;
     }
     const ok = await modalConfirm(
-      `Se enviará a ${s.agencia_nombre || 'la agencia'} un correo de actualización: se le comunicó como ${psTipoTxt(s.tipo_enviado)} y ahora es ${psTipoTxt(s.tipo)}. Irán adjuntas todas las fotos.`,
+      `Se enviará a ${s.agencia_nombre || 'la agencia'} un correo de actualización: se le comunicó como ${psTipoTxt(s.tipo_enviado)} y ahora es ${psTipoTxt(s.tipo)}. ${(s.fotos || []).length ? 'Irán adjuntas todas las fotos.' : 'No tiene fotos: el correo irá sin fotos adjuntas.'}`,
       { titulo: 'Reenviar actualización', icono: '🔄', textoOk: '✉️ Reenviar' }
     );
     if (!ok) return;

@@ -504,9 +504,8 @@
     document.getElementById('btnEnviarSiniestro').style.display = s.estado === 'PENDIENTE' ? '' : 'none';
     const btnIrPanel = document.getElementById('btnSiniestroIrPanel');
     if (btnIrPanel) btnIrPanel.style.display = pendienteReenvio ? '' : 'none';
-    const sinFotos = !(s.fotos || []).length;
-    document.getElementById('btnEnviarSiniestro').disabled = s.estado === 'PENDIENTE' && sinFotos;
-    document.getElementById('btnEnviarSiniestro').title = sinFotos ? 'Añade al menos 1 foto para poder enviar' : '';
+    // Sin fotos también se puede enviar: al pulsar sale una advertencia.
+    document.getElementById('btnEnviarSiniestro').disabled = false;
     const dropzone = document.getElementById('siniestroFotosDropzone');
     if (dropzone) dropzone.style.display = s.estado === 'PENDIENTE' ? '' : 'none';
   }
@@ -657,12 +656,19 @@
       await modalAlert('Esta agencia no tiene emails configurados. Añádelos en Gestión → Agencias.', { titulo: 'Sin destinatarios' });
       return;
     }
-    if (!(s.fotos || []).length) {
-      await modalAlert('Añade al menos 1 foto antes de enviar el correo a la agencia.', { titulo: 'Faltan fotos' });
+    // Con fotos a medio subir no se envía: el correo saldría sin ellas.
+    if (document.querySelector('#siniestroFotosGrid .foto-item.subiendo')) {
+      await modalAlert('Todavía se están subiendo fotos. Espera a que terminen para enviar el siniestro.', { titulo: 'Subiendo fotos', icono: '⏳' });
       return;
     }
 
-    const ok = await modalConfirm('¿Enviar el correo de reclamación a la agencia ahora?', { titulo: 'Enviar reclamación' });
+    // Sin fotos se puede enviar, pero avisando antes.
+    const ok = (s.fotos || []).length
+      ? await modalConfirm('¿Enviar el correo de reclamación a la agencia ahora?', { titulo: 'Enviar reclamación' })
+      : await modalConfirm(
+          'Este siniestro no tiene ninguna foto. El correo de reclamación llegará a la agencia sin fotos adjuntas.\n\n¿Quieres enviarlo igualmente?',
+          { titulo: 'Siniestro sin fotos', icono: '⚠️', textoOk: 'Enviar de todos modos', esperaSegundos: 5 }
+        );
     if (!ok) return;
 
     const btn = document.getElementById('btnEnviarSiniestro');
