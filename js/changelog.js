@@ -10,6 +10,20 @@
 // ---------------------------------------------------------------
 const CHANGELOG_GIDT = [
   {
+    version: '1.9.5',
+    fecha: '2026-12-24',
+    cambios: [
+      { tipo: 'nuevo',      texto: 'Nueva pantalla Gestión → Organización → Festivos: calendario de festivos, con buscador para añadir los oficiales, y apertura de cada tienda en cada festivo' },
+      { tipo: 'nuevo',      texto: 'Nuevo permiso «Festivos»: permite gestionar los festivos y las aperturas; sin él, la pantalla solo se puede consultar' },
+      { tipo: 'nuevo',      texto: 'Siniestros del día y Panel siniestros: se puede enviar un siniestro a la agencia sin fotos; antes de enviarlo sale una advertencia' },
+      { tipo: 'mejora',     texto: 'Siniestros del día: si todavía se están subiendo fotos, se avisa para que el correo no salga sin ellas' },
+      { tipo: 'mejora',     texto: 'Informes: el motivo «No entregan sin motivo» pasa a mostrarse como «Otros motivos»' },
+      { tipo: 'mejora',     texto: 'Tiendas: nueva casilla «Sin límite» en Límite palets; esas tiendas salen con «NO» en la tabla y en los Excel' },
+      { tipo: 'correccion', texto: 'Los siniestros anulados ya no cuentan como recogidas pendientes o vencidas' },
+      { tipo: 'correccion', texto: 'Se ha corregido un problema de aspecto en el correo de actualización del informe a las agencias' }
+    ]
+  },
+  {
     version: '1.9.4',
     fecha: '2026-11-24',
     cambios: [
