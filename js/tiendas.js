@@ -112,7 +112,7 @@
   //   - tipo 'BAJA'      → temporal. fecha_desde = primer día SIN mercancía;
   //                        fecha_reactivacion = primer día que vuelve a
   //                        recibir (null mientras siga de baja).
-  //   - tipo 'ELIMINADA' → la tienda se eliminó (activo = false) en
+  //   - tipo 'ELIMINADA' → cierre definitivo de la tienda (activo = false) en
   //                        fecha_desde. El Reporte mensual la deja en gris
   //                        ese mes y no la dibuja en los meses siguientes.
   //
@@ -142,6 +142,11 @@
     return bajasCache.some(b => b.tienda_id === tiendaId
       && b.fecha_desde <= fechaISO
       && (!b.fecha_reactivacion || fechaISO < b.fecha_reactivacion));
+  }
+
+  // Cierre definitivo de una tienda (fila 'ELIMINADA'), o null si no tiene.
+  function cierreDeTienda(tiendaId) {
+    return bajasCache.find(b => b.tienda_id === tiendaId && b.tipo === 'ELIMINADA') || null;
   }
 
   function tiendaEnBajaHoy(tiendaId) {
@@ -416,6 +421,36 @@
         if (sinPermisoEditarTienda()) return;
         cerrarListaContador();
         abrirModalEditarTienda(Number(tr.dataset.tienda));
+      }));
+      overlay.classList.add('show');
+      return;
+    } else if (tipo === 'cerradas') {
+      const cierre = (t) => cierreDeTienda(t.id);
+      const tds = tiendasGestionCache.filter(t => !t.activo)
+        .sort((a, b) => (cierre(b)?.fecha_desde || '').localeCompare(cierre(a)?.fecha_desde || '') || a.nombre.localeCompare(b.nombre));
+      document.getElementById('listaContadorTitulo').textContent = `🔒 Tiendas cerradas (${tds.length})`;
+      document.getElementById('listaContadorSub').textContent = 'Tiendas con cierre definitivo. Sus incidencias y siniestros se conservan.';
+      const cuerpo = document.getElementById('listaContadorCuerpo');
+      cuerpo.innerHTML = tds.length
+        ? `<table class="tabla-lista-contador">
+            <thead><tr><th>Nº</th><th>Tienda</th><th>Agencia</th><th>Cerrada desde</th><th>Motivo</th><th>Cerrada por</th><th></th></tr></thead>
+            <tbody>${tds.map(t => {
+              const c = cierre(t);
+              return `<tr class="fila-cerrada">
+                <td class="suave">${escapeHtml(t.numero_tienda || '—')}</td>
+                <td class="nombre">${escapeHtml(t.nombre)}</td>
+                <td>${escapeHtml(nomAg(t.agencia_id))}</td>
+                <td>${c ? fechaISOaCorta(c.fecha_desde) : '—'}</td>
+                <td class="suave">${escapeHtml(c?.motivo || '—')}</td>
+                <td class="suave">${escapeHtml(c?.creado_por || '—')}</td>
+                <td style="text-align:right;">${c ? `<button type="button" class="mini-btn btn-reabrir" data-reabrir-tienda="${t.id}">↩ Reabrir</button>` : ''}</td>
+              </tr>`;
+            }).join('')}</tbody>
+          </table>`
+        : '<div class="lista-contador-vacia">No hay ninguna tienda cerrada.</div>';
+      cuerpo.querySelectorAll('[data-reabrir-tienda]').forEach(b => b.addEventListener('click', () => {
+        cerrarListaContador();
+        abrirModalBajaTienda(Number(b.dataset.reabrirTienda), 'reabrir');
       }));
       overlay.classList.add('show');
       return;
@@ -1962,7 +1997,7 @@
   //          hubiera existido.
   // ---------------------------------------------------------------
   let bajaTiendaId = null;
-  let bajaModo = null;        // 'baja' | 'alta'
+  let bajaModo = null;        // 'baja' | 'alta' | 'cierre' | 'reabrir'
   let bajaPeriodoId = null;   // periodo que se está dando de alta
 
   function abrirModalBajaTienda(tiendaId, modo) {
@@ -1986,8 +2021,39 @@
     const errEl = document.getElementById('mbtError');
     errEl.style.display = 'none';
     errEl.textContent = '';
+    // Valores comunes (los modos de cierre/reapertura los cambian).
+    fechaInput.removeAttribute('max');
+    btnGuardar.className = 'btn primary';
+    btnAnular.textContent = 'Anular baja';
+    document.getElementById('mbtMotivo').placeholder = 'Ej. Obras, cierre temporal, problema con el acceso…';
 
-    if (modo === 'baja') {
+    if (modo === 'cierre') {
+      titulo.textContent = 'Cierre definitivo';
+      mensaje.textContent = `"${t.nombre}" dejará de salir en el Informe del día y en Gestión de tiendas. Sus incidencias y siniestros se conservan.`;
+      fechaLabel.textContent = 'Sin recibir mercancía desde el día (inclusive)';
+      fechaInput.value = hoyISO;
+      fechaInput.max = hoyISO;
+      motivoWrap.style.display = '';
+      document.getElementById('mbtMotivo').placeholder = 'Ej. Cierre del local, traslado a otra tienda…';
+      nota.textContent = `En el Reporte mensual saldrá como BAJA desde ese día hasta fin de mes y no aparecerá en los meses siguientes. También se quitará de SALIDAS${t.numero_tienda ? ` y el Nº ${t.numero_tienda} quedará libre` : ''}.`;
+      btnGuardar.textContent = 'Continuar';
+      btnGuardar.className = 'btn danger';
+      btnAnular.style.display = 'none';
+    } else if (modo === 'reabrir') {
+      const c = cierreDeTienda(tiendaId);
+      if (!c) return;
+      bajaPeriodoId = c.id;
+      titulo.textContent = 'Reabrir tienda';
+      mensaje.textContent = `"${t.nombre}" está cerrada desde el ${fechaISOaCorta(c.fecha_desde)}${c.motivo ? ` (${c.motivo})` : ''}. Volverá a salir en Gestión de tiendas y, desde el día que indiques, en el Informe del día.`;
+      fechaLabel.textContent = 'Vuelve a recibir mercancía desde el día (inclusive)';
+      const minimo = sumarDiasISO(c.fecha_desde, 1);
+      fechaInput.value = hoyISO >= minimo ? hoyISO : minimo;
+      motivoWrap.style.display = 'none';
+      nota.textContent = 'Los días cerrados quedarán como BAJA en el Reporte mensual. Si el cierre fue un error, usa "Anular cierre" para borrarlo como si nunca hubiera existido. En los dos casos hay que volver a añadirla a sus rutas en SALIDAS.';
+      btnGuardar.textContent = 'Reabrir';
+      btnAnular.textContent = 'Anular cierre';
+      btnAnular.style.display = '';
+    } else if (modo === 'baja') {
       titulo.textContent = 'Dar de baja tienda';
       mensaje.textContent = `"${t.nombre}" dejará de salir en el Informe del día y en el Reporte mensual aparecerá como BAJA (sin OK) hasta que la des de alta.`;
       fechaLabel.textContent = 'Sin recibir mercancía desde el día (inclusive)';
@@ -2033,6 +2099,8 @@
 
     const fallo = (msg) => { errEl.textContent = msg; errEl.style.display = 'block'; };
     if (!fecha) { fallo('Elige una fecha.'); return; }
+    if (bajaModo === 'cierre') { await guardarCierreTienda(t, fecha, motivo, fallo, btn); return; }
+    if (bajaModo === 'reabrir') { await guardarReaperturaTienda(t, fecha, fallo, btn); return; }
 
     btn.disabled = true;
     try {
@@ -2079,8 +2147,166 @@
     }
   }
 
+  // ---------------------------------------------------------------
+  // Cierre definitivo: fila 'ELIMINADA' en tienda_bajas + activo = false.
+  // La base de datos avisa sola a SALIDAS al cambiar "activo" y deja libre
+  // el número. No se borra nada: incidencias y siniestros se conservan.
+  // ---------------------------------------------------------------
+  const quienTienda = () => sesionActual?.nombre || sesionActual?.usuario || null;
+
+  async function guardarCierreTienda(t, fecha, motivo, fallo, btn) {
+    if (!t) return;
+    if (fecha > fechaLocalISO(new Date())) { fallo('El cierre no puede tener una fecha futura.'); return; }
+    btn.disabled = true;
+    try {
+      const finPrevio = bajasCache
+        .filter(b => b.tienda_id === t.id && b.tipo === 'BAJA' && b.fecha_reactivacion)
+        .reduce((max, b) => (b.fecha_reactivacion > max ? b.fecha_reactivacion : max), '');
+      if (finPrevio && fecha < finPrevio) {
+        fallo(`Esta tienda ya estuvo de baja hasta el ${fechaISOaCorta(finPrevio)}. Elige una fecha desde ese día.`);
+        return;
+      }
+      // No puede cerrarse antes de su última incidencia: en los meses
+      // siguientes al cierre ya no sale en el Reporte mensual y se perderían.
+      const { data: ult, error: eUlt } = await sb.from('informes_diarios')
+        .select('fecha, incidencias!inner(id)')
+        .eq('incidencias.tienda_id', t.id).eq('incidencias.marcada', true)
+        .gt('fecha', fecha).order('fecha', { ascending: false }).limit(1);
+      if (eUlt) throw eUlt;
+      if (ult && ult.length) {
+        fallo(`Esta tienda tiene una incidencia el ${fechaISOaCorta(ult[0].fecha)}. La fecha de cierre no puede ser anterior a ese día.`);
+        return;
+      }
+
+      const ok = await modalConfirm(
+        `¿Cerrar definitivamente "${t.nombre}"${t.numero_tienda ? ` (Nº ${t.numero_tienda})` : ''} desde el ${fechaISOaCorta(fecha)}? Saldrá de GIDT y de todas sus rutas de SALIDAS.`,
+        { titulo: 'Cierre definitivo', danger: true, textoOk: 'Sí, cerrar tienda' }
+      );
+      if (!ok) return;
+
+      const { data: fila, error: e1 } = await sb.from('tienda_bajas').insert({
+        tienda_id: t.id, tipo: 'ELIMINADA', fecha_desde: fecha, motivo: motivo || null, creado_por: quienTienda()
+      }).select('id').single();
+      if (e1) throw e1;
+      const { data: cambiadas, error: e2 } = await sb.from('tiendas')
+        .update({ activo: false }).eq('id', t.id).eq('activo', true).select('id');
+      if (e2 || !cambiadas || !cambiadas.length) {
+        // No dejar el cierre a medias (o la cerró otra persona a la vez).
+        await sb.from('tienda_bajas').delete().eq('id', fila.id);
+        throw e2 || new Error('La tienda ya no estaba activa');
+      }
+      // Si tenía un cambio de agencia programado, ya no se aplica.
+      const { error: e3 } = await sb.from('tienda_cambios_agencia_programados').update({
+        estado: 'CANCELADO', nota: 'Cierre definitivo de la tienda', resuelto_por: quienTienda(), resuelto_en: new Date().toISOString()
+      }).eq('tienda_id', t.id).eq('estado', 'PENDIENTE');
+      if (e3) console.warn('Cambio de agencia programado sin cancelar:', e3);
+
+      if (typeof registrarAccion === 'function') registrarAccion('tiendas', 'Cierre definitivo de tienda', `${t.nombre} desde ${fechaISOaCorta(fecha)}${motivo ? ' · ' + motivo : ''}`, null, { tiendaId: t.id });
+      cerrarModalBajaTienda();
+      cerrarModalEditarTienda();
+      await cargarAgenciasYTiendas();
+      if (typeof mostrarToast === 'function') mostrarToast(`"${t.nombre}" cerrada definitivamente`, { posicion: 'abajo' });
+    } catch (err) {
+      console.error('Error en el cierre definitivo:', err);
+      fallo('No se pudo cerrar la tienda. Recarga la lista e inténtalo de nuevo.');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // ¿Se puede volver a activar? Devuelve el motivo si no se puede.
+  async function impedimentoReabrirTienda(t) {
+    const ag = agenciasCache.find(a => a.id === t.agencia_id);
+    if (ag && ag.activo === false) return `Su agencia (${ag.nombre}) está de baja. Reactívala antes en Gestión de agencias.`;
+    const otra = await tiendaConMismoNumero(t.numero_tienda, t.id);
+    if (otra) return `El Nº ${t.numero_tienda} ya lo usa "${otra.nombre}". No se puede reabrir con ese número.`;
+    return '';
+  }
+
+  // Vuelve a activar la ficha, al final de la lista de su agencia.
+  async function activarTiendaCerrada(t) {
+    const orden = tiendasGestionCache
+      .filter(x => x.activo && x.agencia_id === t.agencia_id)
+      .reduce((max, x) => Math.max(max, x.orden || 0), 0) + 1;
+    const { error } = await sb.from('tiendas').update({ activo: true, orden }).eq('id', t.id);
+    if (error) throw error;
+  }
+
+  // Reabrir: el cierre pasa a ser una baja normal con fecha de vuelta.
+  async function guardarReaperturaTienda(t, fecha, fallo, btn) {
+    const c = bajasCache.find(b => b.id === bajaPeriodoId);
+    if (!t || !c) return;
+    if (fecha <= c.fecha_desde) { fallo(`La fecha debe ser posterior a la de cierre (${fechaISOaCorta(c.fecha_desde)}).`); return; }
+    btn.disabled = true;
+    try {
+      const pega = await impedimentoReabrirTienda(t);
+      if (pega) { fallo(pega); return; }
+      const { error: e1 } = await sb.from('tienda_bajas')
+        .update({ tipo: 'BAJA', fecha_reactivacion: fecha, reactivada_por: quienTienda() }).eq('id', c.id);
+      if (e1) throw e1;
+      try {
+        await activarTiendaCerrada(t);
+      } catch (e2) {
+        await sb.from('tienda_bajas').update({ tipo: 'ELIMINADA', fecha_reactivacion: null, reactivada_por: null }).eq('id', c.id);
+        throw e2;
+      }
+      // Si se cerró estando de baja temporal, esa baja termina el mismo día.
+      const { error: e3 } = await sb.from('tienda_bajas')
+        .update({ fecha_reactivacion: fecha, reactivada_por: quienTienda() })
+        .eq('tienda_id', t.id).eq('tipo', 'BAJA').is('fecha_reactivacion', null).lt('fecha_desde', fecha);
+      if (e3) console.warn('Baja temporal anterior sin cerrar:', e3);
+      if (typeof registrarAccion === 'function') registrarAccion('tiendas', 'Reabrir tienda', `${t.nombre} desde ${fechaISOaCorta(fecha)}`, null, { tiendaId: t.id });
+      cerrarModalBajaTienda();
+      await cargarAgenciasYTiendas();
+      if (typeof mostrarToast === 'function') mostrarToast(`"${t.nombre}" reabierta. Añádela a sus rutas en SALIDAS`, { posicion: 'abajo' });
+    } catch (err) {
+      console.error('Error reabriendo la tienda:', err);
+      fallo('No se pudo reabrir la tienda.');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // Anular cierre: se borra como si nunca hubiera existido.
+  async function anularCierreTienda() {
+    const t = tiendasGestionCache.find(x => x.id === bajaTiendaId);
+    const c = bajasCache.find(b => b.id === bajaPeriodoId);
+    if (!t || !c) return;
+    const errEl = document.getElementById('mbtError');
+    const fallo = (msg) => { errEl.textContent = msg; errEl.style.display = 'block'; };
+    errEl.style.display = 'none';
+    const btn = document.getElementById('mbtBtnAnular');
+    btn.disabled = true;
+    try {
+      const pega = await impedimentoReabrirTienda(t);
+      if (pega) { fallo(pega); return; }
+      const ok = await modalConfirm(
+        `¿Anular el cierre de "${t.nombre}"? Se borra como si nunca hubiera existido: los días desde el ${fechaISOaCorta(c.fecha_desde)} volverán a llevar OK en el Reporte mensual.`,
+        { titulo: 'Anular cierre', danger: true, textoOk: 'Anular cierre' }
+      );
+      if (!ok) return;
+      // Primero la ficha: si no se puede activar, el cierre sigue intacto.
+      await activarTiendaCerrada(t);
+      const { error } = await sb.from('tienda_bajas').delete().eq('id', c.id);
+      if (error) {
+        await sb.from('tiendas').update({ activo: false }).eq('id', t.id);
+        throw error;
+      }
+      if (typeof registrarAccion === 'function') registrarAccion('tiendas', 'Anular cierre de tienda', `${t.nombre} (desde ${fechaISOaCorta(c.fecha_desde)})`, null, { tiendaId: t.id });
+      cerrarModalBajaTienda();
+      await cargarAgenciasYTiendas();
+      if (typeof mostrarToast === 'function') mostrarToast(`Cierre de "${t.nombre}" anulado. Añádela a sus rutas en SALIDAS`, { posicion: 'abajo' });
+    } catch (err) {
+      console.error('Error anulando el cierre:', err);
+      fallo('No se pudo anular el cierre.');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
   async function anularBajaTienda() {
     if (bajaTiendaId == null || bajaPeriodoId == null) return;
+    if (bajaModo === 'reabrir') { await anularCierreTienda(); return; }
     const t = tiendasGestionCache.find(x => x.id === bajaTiendaId);
     const p = bajasCache.find(b => b.id === bajaPeriodoId);
     if (!p) return;
@@ -2787,6 +3013,10 @@
       if (!filtrosTiendasPanel.contains(e.target) && !btnFiltrosTiendas.contains(e.target)) cerrarFiltrosTiendasPanel();
     });
     document.getElementById('btnCerrarFiltrosTiendas')?.addEventListener('click', cerrarFiltrosTiendasPanel);
+    document.getElementById('btnVerTiendasCerradas')?.addEventListener('click', () => {
+      cerrarFiltrosTiendasPanel();
+      abrirListaContador('cerradas');
+    });
     document.getElementById('btnLimpiarFiltrosTiendas')?.addEventListener('click', limpiarFiltroTiendas);
     document.getElementById('filtroTiendasLxv')?.addEventListener('change', (e) => {
       filtroTiendasSoloLxv = e.target.checked;
@@ -3040,6 +3270,8 @@
     if (editarTiendaId == null) return;
     abrirModalBajaTienda(editarTiendaId, e.currentTarget.dataset.modo === 'alta' ? 'alta' : 'baja');
   });
+
+  document.getElementById('metBtnCierre')?.addEventListener('click', () => accionDesdeEditarTienda((id) => abrirModalBajaTienda(id, 'cierre')));
 
   // Tras dar de baja / alta con el modal de Editar tienda abierto detrás.
   function refrescarEstadoModalEditar() {

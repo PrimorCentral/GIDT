@@ -3516,6 +3516,8 @@ body:not(.perm-config_tiendas) #metBtnActivar,
 body:not(.perm-config_tiendas) #metBtnCambiarAgencia,
 body:not(.perm-config_tiendas) #metBtnHorarioSemana,
 body:not(.perm-config_tiendas) #modalListaContadorOverlay .btn-activar,
+body:not(.perm-config_tiendas) #modalListaContadorOverlay .btn-reabrir,
+body:not(.perm-config_tiendas) #metBtnCierre,
 body:not(.perm-config_tiendas) #metBtnBaja{ opacity:.6; }
 
 /* Editar tienda en "modo pruebas" (permiso Configurar pruebas sin el de
@@ -3614,6 +3616,14 @@ table.tabla-historial-tienda tbody tr{ cursor:default; }
 #metCardActiva .btn, #metSalidasBloque .btn{ width:100%; margin-top:10px; justify-content:center; }
 .btn.btn-baja-tienda{ background:#fff; border-color:#d92d20; color:#b42318; }
 .btn.btn-baja-tienda:hover{ background:#fef3f2; }
+.btn.btn-cierre-tienda{ background:#d92d20; border-color:#d92d20; color:#fff; }
+.btn.btn-cierre-tienda:hover{ background:#b42318; border-color:#b42318; color:#fff; }
+.filtro-cerradas{ border-top:1px dashed var(--border); padding-top:12px; align-items:flex-start; }
+.mini-btn.btn-reabrir{
+  background:#2f8f6f; color:#fff; font-weight:700; font-size:12px; padding:5px 10px; border-radius:7px; white-space:nowrap; width:auto;
+}
+.mini-btn.btn-reabrir:hover{ background:#25735a; color:#fff; }
+table.tabla-lista-contador tr.fila-cerrada{ cursor:default; }
 .btn.btn-alta-tienda{ background:#2f8f6f; border-color:#2f8f6f; color:#fff; }
 .btn.btn-alta-tienda:hover{ background:#25735a; border-color:#25735a; color:#fff; }
 /* Bloque SALIDAS (dentro de la tarjeta de estado): línea con el estado real + botón */

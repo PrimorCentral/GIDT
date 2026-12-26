@@ -601,10 +601,11 @@
       listaAg.dataset.built = '1';
     }
     if (!listaTd.dataset.built) {
-      listaTd.innerHTML = tiendasCache.filter(t => t.activo).map(t => `
+      const cerrada = t => !t.activo && typeof cierreDeTienda === 'function' && !!cierreDeTienda(t.id);
+      listaTd.innerHTML = tiendasCache.filter(t => t.activo || cerrada(t)).map(t => `
         <label class="filtro-check">
           <input type="checkbox" value="${t.id}" data-filtro="tienda">
-          <span>${escapeHtml(t.nombre)}</span>
+          <span>${escapeHtml(t.nombre)}${cerrada(t) ? ' (cerrada)' : ''}</span>
         </label>`).join('');
       listaTd.dataset.built = '1';
     }

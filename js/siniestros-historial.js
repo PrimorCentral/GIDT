@@ -443,7 +443,8 @@
     // una incidencia marcada hoy, para no esconder algo ya registrado).
     const enBajaHoy = (id) => typeof tiendaEnBajaEnFecha === 'function' && tiendaEnBajaEnFecha(id, fechaHoyISO);
     const tiendasHabituales = tiendasCache
-      .filter(t => t.activo)
+      // (una tienda cerrada hoy solo sigue saliendo si ya tenía incidencia marcada)
+      .filter(t => t.activo || (typeof cierreDeTienda === 'function' && !!cierreDeTienda(t.id)))
       .filter(t => !enBajaHoy(t.id) || !!incidenciaDeTienda(t.id)?.marcada)
       .map(t => ({ ...(typeof tiendaEfectivaHoy === 'function' ? tiendaEfectivaHoy(t.id) : t), entrega: 'HABITUAL' }));
 

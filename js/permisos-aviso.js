@@ -50,6 +50,8 @@ const BOTONES_CON_PERMISO = [
   // el aviso lo da sinPermisoEditarTienda() en tiendas.js.
   ['#view-config-tiendas .agencia-body .mini-btn:not([data-editar])', 'config_tiendas'],
   ['#metBtnBaja', 'config_tiendas'],
+  ['#metBtnCierre', 'config_tiendas'],
+  ['[data-reabrir-tienda]', 'config_tiendas'],
   ['[data-cancelar-programado]', 'config_tiendas'],
   ['[data-activar-tienda]', 'config_tiendas'],
   ['#metBtnActivar', 'config_tiendas'],

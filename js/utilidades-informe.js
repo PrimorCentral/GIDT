@@ -156,7 +156,9 @@ function tiendaEfectivaHoyEntrega(tiendaId, entrega) {
 function entregasAdicionalesEnFecha(fecha, informe) {
   const lista = [];
   tiendasCache.forEach(t => {
-    if (t.activo && tiendaTienePruebaEnFecha(t, fecha)) lista.push({ tiendaId: t.id, entrega: 'PRUEBA' });
+    // Tienda cerrada definitivamente: sus pruebas anteriores al cierre se conservan.
+    const abierta = t.activo || (typeof cierreDeTienda === 'function' && !!cierreDeTienda(t.id) && !tiendaEnBajaEnFecha(t.id, fecha));
+    if (abierta && tiendaTienePruebaEnFecha(t, fecha)) lista.push({ tiendaId: t.id, entrega: 'PRUEBA' });
   });
   Object.keys(informe?.entregas_especiales || {}).forEach(id => {
     if (tiendasCache.some(t => t.id === Number(id))) lista.push({ tiendaId: Number(id), entrega: 'ESPECIAL' });

@@ -554,7 +554,8 @@ function renderAcordeonHistorialEditable() {
   // ya tengan incidencia guardada aunque esa entrega se haya quitado.
   const tieneAlgo = (id, entrega) => !!incidenciaDeTiendaHistorial(id, entrega) || historialBorrador.has(claveHist(id, entrega));
   const filasDia = tiendasCache
-    .filter(t => t.activo
+    // (las cerradas definitivamente siguen saliendo en los días anteriores al cierre)
+    .filter(t => (t.activo || (typeof cierreDeTienda === 'function' && !!cierreDeTienda(t.id)))
       // Solo tiendas que ya existían ese día (salvo que ya tengan algo registrado en ese informe).
       && (tiendaExistiaEnFecha(t, informe.fecha) || tieneAlgo(t.id, 'HABITUAL'))
       // Tiendas que estaban de baja ese día: no salen (salvo que ya tengan algo registrado).
