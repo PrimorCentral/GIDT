@@ -10,6 +10,16 @@
 // ---------------------------------------------------------------
 const CHANGELOG_GIDT = [
   {
+    version: '1.9.6',
+    fecha: '2026-12-29',
+    cambios: [
+      { tipo: 'nuevo', texto: 'Panel siniestros: la cabecera muestra la fecha y la hora de la última actualización de cobros' },
+      { tipo: 'nuevo', texto: 'Importar cobros: si no hay ningún siniestro que marcar, el botón «Cobros al día» permite actualizar igualmente esa fecha' },
+      { tipo: 'nuevo', texto: 'Tiendas: nueva opción «Cierre definitivo» en Editar tienda, para las tiendas que cierran y no volverán a abrir; sus incidencias y siniestros se conservan' },
+      { tipo: 'nuevo', texto: 'Tiendas: nuevo listado «Ver tiendas cerradas» en Filtros, desde el que se puede reabrir una tienda o anular su cierre' }
+    ]
+  },
+  {
     version: '1.9.5',
     fecha: '2026-12-24',
     cambios: [
