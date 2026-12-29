@@ -394,7 +394,13 @@
         : '<span class="ic-soft">No hay ningún siniestro marcado.</span>';
     }
     const b = box.querySelector('#icBtnConfirmar');
-    if (b) { b.disabled = !marcados.length; b.textContent = `✔ Confirmar${marcados.length ? ' ' + marcados.length : ''}`; }
+    // Sin nada marcado, el mismo botón pasa a ser "Cobros al día": no cambia
+    // ningún siniestro, solo la fecha de la cabecera del panel.
+    if (b) {
+      b.disabled = false;
+      b.textContent = marcados.length ? `✔ Confirmar ${marcados.length}` : '✔ Cobros al día';
+      b.title = marcados.length ? '' : 'No marca ningún siniestro: solo actualiza la fecha de última actualización de cobros';
+    }
   }
 
   // ---------------- Flujo ----------------
@@ -443,10 +449,47 @@
     }
   }
 
+  // Excel revisado sin nada que marcar: se deja anotado en el Registro de
+  // auditoría, que es de donde sale la fecha de la cabecera del panel.
+  async function marcarAlDia() {
+    if (ocupado) return;
+    const sinMarcar = estado.ok.length + estado.rev.length + estado.anu.length;
+    if (sinMarcar) {
+      const seguro = await modalConfirm(
+        `Hay ${sinMarcar} ${sinMarcar === 1 ? 'siniestro encontrado' : 'siniestros encontrados'} en el Excel sin marcar: ${sinMarcar === 1 ? 'seguirá' : 'seguirán'} en PDTE COBRO.\n\nSolo se actualizará la fecha de cobros. ¿Continuar?`,
+        { titulo: 'Cobros al día', icono: '📥', textoOk: 'Continuar' }
+      );
+      if (!seguro) return;
+    }
+    ocupado = true;
+    const btn = box.querySelector('#icBtnConfirmar');
+    if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
+    try {
+      // Directo y no con registrarAccion(), que no avisa si falla.
+      const { error } = await sb.from('registro_acciones').insert({
+        usuario: usuarioActual() || 'Sistema',
+        categoria: 'siniestros',
+        accion: 'Importar cobros',
+        detalle: `Cobros al día, sin siniestros marcados, desde «${estado.archivo.name}»`,
+        creado_en: new Date().toISOString()
+      });
+      if (error) throw error;
+      cerrar(true);
+      if (typeof cargarUltimaImportacionCobros === 'function') cargarUltimaImportacionCobros();
+      if (typeof mostrarToast === 'function') mostrarToast('Cobros al día: fecha actualizada', { posicion: 'abajo', duracionMs: 4000 });
+    } catch (err) {
+      console.error('Importar cobros (al día):', err);
+      await modalAlert('No se pudo actualizar la fecha. Inténtalo de nuevo.', { titulo: 'Error al guardar', danger: true });
+      pintarResumen();
+    } finally {
+      ocupado = false;
+    }
+  }
+
   async function confirmar() {
     if (ocupado) return;
     const { marcados, cob, anu } = contar();
-    if (!marcados.length) return;
+    if (!marcados.length) { await marcarAlDia(); return; }
     // Si hay anulados, se pregunta además (como al anular a mano en el
     // detalle) si avisar a las agencias y si quitar los motivos del informe.
     let accionesAnular = null;
