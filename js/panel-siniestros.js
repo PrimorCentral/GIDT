@@ -211,9 +211,38 @@ async function registrarSiniestroEnPanelAutomatico(s, fechaInformeISO) {
 
 // ---------------- Carga y render de la tabla ----------------
 
+// Fecha de la última importación de cobros, en la cabecera. Sale del
+// Registro de auditoría (acción "Importar cobros"). Si falla o todavía no
+// hay ninguna, no se muestra; nunca impide que cargue el panel.
+async function cargarUltimaImportacionCobros() {
+  const caja = document.getElementById('psUltimaCobros');
+  const fecha = document.getElementById('psUltimaCobrosFecha');
+  if (!caja || !fecha) return;
+  try {
+    const { data, error } = await sb.from('registro_acciones')
+      .select('creado_en')
+      .eq('categoria', 'siniestros')
+      .eq('accion', 'Importar cobros')
+      .order('creado_en', { ascending: false })
+      .limit(1);
+    if (error) throw error;
+    const ultima = data?.[0]?.creado_en;
+    if (!ultima) { caja.hidden = true; return; }
+    const d = new Date(ultima);
+    const zona = { timeZone: 'Europe/Madrid' };
+    const dia = d.toLocaleDateString('es-ES', { ...zona, day: '2-digit', month: '2-digit', year: 'numeric' });
+    const hora = d.toLocaleTimeString('es-ES', { ...zona, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    fecha.textContent = `${dia} · ${hora}`;
+    caja.hidden = false;
+  } catch (err) {
+    console.error('Error cargando la última importación de cobros:', err);
+  }
+}
+
 async function cargarPanelSiniestros() {
   const tbody = document.getElementById('panelSiniestrosBody');
   if (!tbody) return;
+  cargarUltimaImportacionCobros();
   mostrarCargandoGlobal();
   try {
     const { data, error } = await sb

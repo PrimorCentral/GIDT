@@ -701,7 +701,8 @@
             <h1>🗂️ Panel siniestros</h1>
             <p>Cada siniestro enviado a una agencia aparece aquí solo. Completa el nº de albarán, adjunta la factura y marca cuándo se cobra y se recoge.</p>
           </div>
-          <div style="display:flex; gap:10px;">
+          <div class="ps-cabecera-acciones">
+            <div class="ps-ultima-cobros" id="psUltimaCobros" hidden>Última actualización de cobros<b id="psUltimaCobrosFecha"></b></div>
             <button class="ps-btn-icon" id="btnRefrescarPanelSiniestros" title="Refrescar"><span class="ps-refresh-icon">🔄</span></button>
             <button class="btn" id="btnImportarCobros" title="Marcar como cobrados los siniestros desde el Excel de cargos de contabilidad">📥 Importar cobros</button>
 

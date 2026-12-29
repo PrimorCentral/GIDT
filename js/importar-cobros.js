@@ -511,7 +511,8 @@
           antes: 'PDTE COBRO',
           despues: it.estadoNuevo
         }));
-        registrarAccion('siniestros', 'Importar cobros',
+        // Con await: la recarga del panel lee de aquí la fecha de la cabecera.
+        await registrarAccion('siniestros', 'Importar cobros',
           `${hechos.COBRADO.length} marcados como COBRADO${hechos.ANULADO.length ? ` y ${hechos.ANULADO.length} como ANULADO` : ''} desde «${estado.archivo.name}»`,
           cambios);
       }

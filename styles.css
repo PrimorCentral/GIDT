@@ -1661,6 +1661,25 @@ table.tabla-incidencias col.cg-obs{ width:auto; }
 table.tabla-panel-siniestros{ width:100%; border-collapse:collapse; font-size:12.8px; }
 /* Título + KPIs + filtros van arriba, fuera de la zona con scroll. */
 .ps-panel-fijo{ flex:0 0 auto; }
+/* Botones de la cabecera + fecha de la última importación de cobros */
+.ps-cabecera-acciones{ display:flex; align-items:center; gap:10px; }
+.ps-ultima-cobros{
+  text-align:right; font-size:12px; line-height:1.4; color:var(--ink-soft);
+  white-space:nowrap; margin-right:4px;
+}
+.ps-ultima-cobros[hidden]{ display:none; }
+.ps-ultima-cobros b{ display:block; font-size:13px; color:var(--ink); }
+/* En portátil, el texto descriptivo se parte en dos líneas para que los
+   botones sigan a la derecha, sin bajar de línea. */
+@media (min-width:1100px){
+  .ps-panel-fijo > .page-head{ flex-wrap:nowrap; }
+  .ps-panel-fijo > .page-head > div:first-child{ min-width:0; }
+  .ps-cabecera-acciones{ flex:0 0 auto; }
+}
+@media (max-width:700px){
+  .ps-cabecera-acciones{ flex-wrap:wrap; }
+  .ps-ultima-cobros{ flex:1 0 100%; text-align:left; margin-right:0; }
+}
 /* Los otros .view usan el padding-bottom de <main> como colchón final de
    scroll; aquí, al ser una caja de altura fija (ver arriba), ese mismo
    padding se comía espacio útil de la tabla en vez de ser un margen al
