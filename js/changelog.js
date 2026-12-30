@@ -10,6 +10,19 @@
 // ---------------------------------------------------------------
 const CHANGELOG_GIDT = [
   {
+    version: '1.9.7',
+    fecha: '2026-12-30',
+    cambios: [
+      { tipo: 'nuevo',      texto: 'Importar cobros: nueva ventana de verificación, con los siniestros que coinciden con el Excel y siguen pendientes, y los que no aparecen en él' },
+      { tipo: 'nuevo',      texto: 'Importar cobros: se puede descargar la comprobación en un Excel con resumen, totales por agencia y una hoja para cada resultado' },
+      { tipo: 'nuevo',      texto: 'Importar cobros: se avisa cuando la factura del Excel parece tener una errata' },
+      { tipo: 'nuevo',      texto: 'Panel siniestros: al adjuntar una factura, se avisa si es de otro albarán o si ya está en otro siniestro' },
+      { tipo: 'mejora',     texto: 'Los menús de la barra superior se abren solos al pasar el ratón por encima' },
+      { tipo: 'mejora',     texto: 'Los avisos y las confirmaciones ya no se cierran al pulsar fuera de la ventana' },
+      { tipo: 'mejora',     texto: 'Los archivos que se descargan llevan la fecha en formato día-mes-año' }
+    ]
+  },
+  {
     version: '1.9.6',
     fecha: '2026-12-29',
     cambios: [
