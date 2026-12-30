@@ -19,6 +19,9 @@
 // · «Cuadran» = coinciden factura, albarán e importe → van marcados.
 //   Si solo coincide uno de los dos números, el importe es distinto o la
 //   factura está repetida, va a «A revisar» desmarcado, con el motivo.
+// · El resto de pendientes se enseña solo para verificar: los que están en
+//   el Excel sin cobrar («Coinciden y siguen pendientes») y los que no
+//   aparecen («No están en el Excel»). Sobre estos no se cambia nada.
 // =====================================================================
 (function () {
   const overlay = document.getElementById('importarCobrosOverlay');
@@ -155,6 +158,7 @@
           tienda: texto(celda(r, 'TIENDA')),
           importe: numero(celda(r, 'IMPORTE')),
           cargoTexto: cargo,
+          entradaTexto: entrada,
           facturas: facturasEnTexto(cargo),
           albaranes: albaranesEntrada(entrada),
           estado: ESTADOS_COBRADO.includes(est) ? 'COBRADO' : ESTADOS_ANULADO.includes(est) ? 'ANULADO' : null,
@@ -241,7 +245,61 @@
     ok.forEach(i => { sel[i.key] = true; });
     rev.forEach(i => { sel[i.key] = false; });
     anu.forEach(i => { sel[i.key] = !i.motivos.length; });
-    return { ok, rev, anu, sel };
+    const vistos = new Set([...ok, ...rev, ...anu].map(i => i.s.id));
+    const { pte, noCon, noSin } = clasificarResto(filasExcel, pendientes.filter(s => !vistos.has(s.id)), facturasGidt);
+    return { ok, rev, anu, sel, pte, noCon, noSin };
+  }
+
+  // Pendientes que no hay que marcar (solo informativo): se buscan en las
+  // filas del Excel que no están ni cobradas ni anuladas.
+  function clasificarResto(filasExcel, resto, facturasGidt) {
+    const porFactura = new Map(), porAlbaran = new Map();
+    const meter = (mapa, k, f) => { if (!mapa.has(k)) mapa.set(k, []); mapa.get(k).push(f); };
+    filasExcel.forEach(f => {
+      if (f.estado) return;
+      f.facturas.forEach(k => meter(porFactura, k, f));
+      f.albaranes.forEach(k => meter(porAlbaran, k, f));
+    });
+    const pte = [], noCon = [], noSin = [];
+    resto.forEach(s => {
+      const kF = normFactura(s.num_factura), kA = normAlbaran(s.num_albaran);
+      const candidatas = new Set([...(kF && porFactura.get(kF) || []), ...(kA && porAlbaran.get(kA) || [])]);
+      if (!candidatas.size) {
+        (String(s.num_factura || '').trim() ? noCon : noSin).push({ s });
+        return;
+      }
+      // Si sale en varias filas, la que más datos tenga iguales.
+      let mejor = null;
+      candidatas.forEach(fila => {
+        const okF = !!kF && fila.facturas.includes(kF);
+        const okA = !!kA && fila.albaranes.includes(kA);
+        const okI = mismoImporte(s.valor ?? null, fila.importe);
+        const puntos = (okF ? 2 : 0) + (okA ? 2 : 0) + (okI ? 1 : 0);
+        if (!mejor || puntos > mejor.puntos) mejor = { fila, okF, okA, okI, puntos };
+      });
+      const { fila, okF, okA, okI } = mejor;
+      const motivos = [];
+      let facturaExcel = null;
+      if (!okF) {
+        facturaExcel = textoFactura(fila.facturas[0]) || fila.cargoTexto || null;
+        motivos.push(kF ? 'La factura del Excel es otra' : 'Falta el Nº factura en GIDT');
+      }
+      if (!okA) {
+        motivos.push(kA ? `El albarán del Excel es otro (${fila.entradaTexto || 'vacío'})` : 'Falta el Nº albarán en GIDT');
+        if (kF && facturasGidt.get(kF) > 1) motivos.push(`La factura ${textoFactura(kF)} está en más de un siniestro de GIDT`);
+      }
+      if (!okI) {
+        motivos.push(s.valor === null || s.valor === undefined ? 'Falta el importe en GIDT'
+          : fila.importe === null ? 'La fila del Excel no tiene importe'
+          : 'El importe es distinto');
+      }
+      pte.push({ s, fila, okF, okA, okI, facturaExcel, motivos });
+    });
+    const orden = (a, b) => (a.s.fecha || '').localeCompare(b.s.fecha || '') || a.s.id - b.s.id;
+    // Primero los que tienen alguna diferencia.
+    pte.sort((a, b) => (b.motivos.length ? 1 : 0) - (a.motivos.length ? 1 : 0) || orden(a, b));
+    noCon.sort(orden); noSin.sort(orden);
+    return { pte, noCon, noSin };
   }
 
   // ---------------- Vistas ----------------
@@ -346,42 +404,204 @@
     return { marcados, cob, anu, totalCob: cob.reduce((t, it) => t + (Number(it.s.valor) || 0), 0) };
   }
 
-  function vistaResultado() {
-    box.className = 'modal-box ic-box';
-    const { ok, rev, anu, pendientes } = estado;
-    const encontrados = ok.length + rev.length + anu.length;
-    const siguen = pendientes.length - encontrados;
-    const totalOk = ok.reduce((t, it) => t + (Number(it.s.valor) || 0), 0);
-    const hora = estado.leidoEn.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  // ---------------- Listas de verificación (no cambian nada) ----------------
+  const suma = (lista) => lista.reduce((t, it) => t + (Number(it.s.valor) || 0), 0);
+  const nSin = (n) => `${n} ${n === 1 ? 'siniestro' : 'siniestros'}`;
+  const diasDesde = (iso) => {
+    if (!iso) return null;
+    const [a, m, d] = String(iso).slice(0, 10).split('-').map(Number);
+    const h = new Date();
+    return Math.round((Date.UTC(h.getFullYear(), h.getMonth(), h.getDate()) - Date.UTC(a, m - 1, d)) / 86400000);
+  };
+  const TIC = '<span class="ic-tic" title="Coincide con el Excel">✓</span>';
 
-    let cuerpo;
-    if (!encontrados) {
-      cuerpo = `<div class="ic-vacio"><div style="font-size:34px;">🔍</div>
-        <b>No hay cambios que hacer</b>
-        <span>Ninguno de los ${pendientes.length} siniestros pendientes de cobro aparece como COBRADO, ABONADO o ANULADO en este Excel.</span></div>`;
-    } else {
-      cuerpo =
-        seccionHtml('ic-sec-warn', '⚠️ A revisar', `${rev.length} ${rev.length === 1 ? 'siniestro' : 'siniestros'} · desmarcados: revísalos y marca los que estén bien`, rev, 'rev', true) +
-        seccionHtml('ic-sec-ok', '✅ Cobrados · cuadran factura, albarán e importe', `${ok.length} ${ok.length === 1 ? 'siniestro' : 'siniestros'} · marcados por defecto`, ok, 'ok', false) +
-        seccionHtml('ic-sec-anu', '🚫 Anulados en contabilidad', `${anu.length} ${anu.length === 1 ? 'siniestro' : 'siniestros'} · pasarán a ANULADO en GIDT`, anu, 'anu', true);
+  function filaPteHtml(it) {
+    const { s, fila: f } = it;
+    return `<tr>
+      <td class="ic-mono"><b>${s.id}</b></td>
+      <td class="ic-mono">${fechaCorta(s.fecha)}</td>
+      <td><b>${esc(s.agencia_nombre || '—')}</b><br><span class="ic-soft">${esc(s.tienda_nombre || '—')}</span>
+        ${it.motivos.map(m => `<span class="ic-motivo">⚠️ ${esc(m)}</span>`).join('')}</td>
+      <td class="ic-hide-m">${pillTipo(s.tipo)}</td>
+      <td class="ic-mono">${esc(s.num_factura || '—')}${it.okF ? TIC : ''}${it.facturaExcel ? `<br><span class="ic-warn-txt">Excel: ${esc(it.facturaExcel)}</span>` : ''}</td>
+      <td class="ic-mono ic-hide-m">${esc(s.num_albaran || '—')}${it.okA ? TIC : ''}</td>
+      <td class="ic-num">${eur(s.valor)}</td>
+      <td class="ic-num ${it.okI || s.valor === null || f.importe === null ? '' : 'ic-diff'}">${eur(f.importe)}${it.okI ? TIC : ''}</td>
+      <td><span class="ic-pill ic-pill-pte">${esc(f.estadoTexto || 'Sin estado')}</span></td>
+      <td class="ic-soft ic-hide-m" style="white-space:nowrap">${esc(f.hoja)} · fila ${f.fila}</td>
+      <td class="ic-hide-m"><button type="button" class="ic-ver" data-ic-ver="${s.id}" title="Abrir el siniestro">Ver</button></td>
+    </tr>`;
+  }
+
+  function quePasa(s) {
+    if (String(s.num_factura || '').trim()) return 'Preguntar a contabilidad';
+    return String(s.num_albaran || '').trim() ? 'Falta la factura en GIDT' : 'Faltan la factura y el albarán en GIDT';
+  }
+  function filaNoHtml({ s }) {
+    const dias = diasDesde(s.fecha);
+    const conFactura = !!String(s.num_factura || '').trim();
+    return `<tr>
+      <td class="ic-mono"><b>${s.id}</b></td>
+      <td class="ic-mono">${fechaCorta(s.fecha)}</td>
+      <td><b>${esc(s.agencia_nombre || '—')}</b><br><span class="ic-soft">${esc(s.tienda_nombre || '—')}</span></td>
+      <td class="ic-hide-m">${pillTipo(s.tipo)}</td>
+      <td class="ic-mono">${esc(s.num_factura || '—')}</td>
+      <td class="ic-mono ic-hide-m">${esc(s.num_albaran || '—')}</td>
+      <td class="ic-num">${eur(s.valor)}</td>
+      <td class="ic-num">${dias === null ? '—' : `${dias} ${dias === 1 ? 'día' : 'días'}`}</td>
+      <td class="${conFactura ? 'ic-diff' : 'ic-soft'}">${quePasa(s)}</td>
+      <td class="ic-hide-m"><button type="button" class="ic-ver" data-ic-ver="${s.id}" title="Abrir el siniestro">Ver</button></td>
+    </tr>`;
+  }
+
+  const CAB_PTE = '<th>Nº</th><th>Fecha</th><th>Agencia / tienda</th><th class="ic-hide-m">Tipo</th><th>Nº factura</th><th class="ic-hide-m">Nº albarán</th><th class="ic-num">Importe GIDT</th><th class="ic-num">Importe Excel</th><th>En Excel</th><th class="ic-hide-m">Dónde está</th><th class="ic-hide-m"></th>';
+  const CAB_NO = '<th>Nº</th><th>Fecha</th><th>Agencia / tienda</th><th class="ic-hide-m">Tipo</th><th>Nº factura</th><th class="ic-hide-m">Nº albarán</th><th class="ic-num">Importe</th><th class="ic-num">Antigüedad</th><th>Qué pasa</th><th class="ic-hide-m"></th>';
+  function seccionInfoHtml(cls, titulo, sub, cab, filas) {
+    return `<div class="ic-sec ${cls}">
+      <div class="ic-sec-head" data-ic-toggle><b>${titulo}</b><span class="ic-cnt">${sub}</span><span class="ic-chev">▾</span></div>
+      <div class="ic-tabla-wrap"><table class="ic-tabla ic-tabla-info"><thead><tr>${cab}</tr></thead><tbody>${filas.join('')}</tbody></table></div>
+    </div>`;
+  }
+
+  const sinTildes = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  function filtrar(lista) {
+    const { q, agencia, dif } = estado.filtro;
+    const busca = sinTildes(q).replace(/\s+/g, '');
+    return lista.filter(it => {
+      const s = it.s;
+      if (agencia && s.agencia_nombre !== agencia) return false;
+      if (dif && estado.vista === 'pte' && !it.motivos.length) return false;
+      if (!busca) return true;
+      return [s.id, s.tienda_nombre, s.num_factura, s.num_albaran, it.facturaExcel]
+        .some(v => sinTildes(v).replace(/\s+/g, '').includes(busca));
+    });
+  }
+
+  // Barra de buscador y filtros: solo en las listas de verificación. En la
+  // de marcar no sale, para no confirmar nada que esté oculto por un filtro.
+  function pintarBarra() {
+    const barraEl = box.querySelector('#icBarra');
+    if (!barraEl) return;
+    barraEl.hidden = estado.vista === 'marcar';
+    if (barraEl.hidden) return;
+    const lista = estado.vista === 'pte' ? estado.pte : [...estado.noCon, ...estado.noSin];
+    const agencias = [...new Set(lista.map(it => it.s.agencia_nombre).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    if (!agencias.includes(estado.filtro.agencia)) estado.filtro.agencia = '';
+    barraEl.innerHTML = `
+      <input type="text" data-ic-buscar placeholder="🔎 Tienda, factura, albarán o Nº" value="${esc(estado.filtro.q)}">
+      <select data-ic-agencia><option value="">Todas las agencias</option>${agencias.map(a => `<option value="${esc(a)}" ${a === estado.filtro.agencia ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>
+      ${estado.vista === 'pte' ? `<label><input type="checkbox" data-ic-dif ${estado.filtro.dif ? 'checked' : ''}> Solo con diferencias</label>` : ''}
+      <span class="ic-barra-n" id="icMostrando"></span>`;
+  }
+
+  function pintarCuerpo() {
+    const cuerpo = box.querySelector('#icCuerpo');
+    if (!cuerpo) return;
+    const { ok, rev, anu, vista } = estado;
+    if (vista === 'marcar') {
+      cuerpo.innerHTML =
+        seccionHtml('ic-sec-warn', '⚠️ A revisar', `${nSin(rev.length)} · desmarcados: revísalos y marca los que estén bien`, rev, 'rev', true) +
+        seccionHtml('ic-sec-ok', '✅ Cobrados · cuadran factura, albarán e importe', `${nSin(ok.length)} · marcados por defecto`, ok, 'ok', false) +
+        seccionHtml('ic-sec-anu', '🚫 Anulados en contabilidad', `${nSin(anu.length)} · pasarán a ANULADO en GIDT`, anu, 'anu', true);
+      return;
     }
+    const vacio = (t) => `<div class="ic-vacio"><div style="font-size:34px;">🔍</div><b>${t}</b></div>`;
+    let n = 0, total = 0, html = '';
+    if (vista === 'pte') {
+      const l = filtrar(estado.pte);
+      n = l.length; total = estado.pte.length;
+      if (n) html = seccionInfoHtml('ic-sec-pte', '🕓 Coinciden con el Excel · contabilidad aún no los ha cobrado', `${nSin(n)} · ${eur(suma(l))} · solo informativo, no se cambia nada`, CAB_PTE, l.map(filaPteHtml));
+    } else {
+      const con = filtrar(estado.noCon), sin = filtrar(estado.noSin);
+      n = con.length + sin.length; total = estado.noCon.length + estado.noSin.length;
+      if (con.length) html += seccionInfoHtml('ic-sec-no', '❗ Con factura, pero no aparecen en el Excel', `${nSin(con.length)} · ${eur(suma(con))}`, CAB_NO, con.map(filaNoHtml));
+      if (sin.length) html += seccionInfoHtml('', '📄 Sin factura todavía', `${nSin(sin.length)} · normal que no estén aún`, CAB_NO, sin.map(filaNoHtml));
+    }
+    cuerpo.innerHTML = html || vacio(total ? 'Ningún siniestro cumple el filtro' : 'No hay ningún siniestro en esta lista');
+    const m = box.querySelector('#icMostrando');
+    if (m) m.textContent = n === total ? `Mostrando ${nSin(n)}` : `Mostrando ${n} de ${nSin(total)}`;
+  }
 
-    box.innerHTML = cabecera(`${chipArchivo()} <span class="ic-soft">· leído a las ${hora}</span>`) + `
-      <div class="ic-kpis">
-        <div class="ic-kpi ok"><b>${ok.length}</b><span>Cobrados que cuadran · ${eur(totalOk)}</span></div>
-        <div class="ic-kpi warn"><b>${rev.length}</b><span>A revisar</span></div>
-        <div class="ic-kpi anu"><b>${anu.length}</b><span>Anulados en contabilidad</span></div>
-        <div class="ic-kpi"><b>${siguen}</b><span>Siguen pendientes de cobro</span></div>
+  function cambiarVista(tarjeta) {
+    const vista = tarjeta === 'pte' || tarjeta === 'no' ? tarjeta : 'marcar';
+    const misma = vista === estado.vista && box.querySelector('#icCuerpo').childElementCount > 0;
+    estado.vista = vista;
+    box.querySelectorAll('[data-ic-vista]').forEach(b => {
+      const activa = b.dataset.icVista === tarjeta;
+      b.classList.toggle('sel', activa);
+      b.setAttribute('aria-pressed', activa ? 'true' : 'false');
+    });
+    if (!misma) { pintarBarra(); pintarCuerpo(); box.querySelector('#icCuerpo').scrollTop = 0; }
+    if (vista === 'marcar') {
+      const cls = { ok: '.ic-sec-ok', rev: '.ic-sec-warn', anu: '.ic-sec-anu' }[tarjeta];
+      const cuerpo = box.querySelector('#icCuerpo'), sec = cuerpo.querySelector(cls);
+      if (sec) { sec.classList.remove('cerrada'); cuerpo.scrollTop += sec.getBoundingClientRect().top - cuerpo.getBoundingClientRect().top - 12; }
+    }
+  }
+
+  // Excel con el resultado de los siniestros comprobados (todos, sin filtros).
+  function descargarComprobacion() {
+    const fila = (resultado, it, obs) => {
+      const s = it.s, f = it.fila;
+      const [a, m, d] = String(s.fecha || '').slice(0, 10).split('-').map(Number);
+      return [resultado, s.id, a ? new Date(a, m - 1, d, 12) : '', s.agencia_nombre || '', s.tienda_nombre || '', s.tipo || '', s.num_factura || '', s.num_albaran || '',
+        s.valor === null || s.valor === undefined ? '' : Number(s.valor), f?.importe ?? '', f ? (f.estadoTexto || 'SIN ESTADO') : '', f?.hoja || '', f?.fila ?? '', obs];
+    };
+    const mot = (it) => it.motivos.join(' · ');
+    const filas = [
+      ...estado.ok.map(it => fila('Cobrado, cuadra', it, mot(it))),
+      ...estado.rev.map(it => fila('A revisar', it, mot(it))),
+      ...estado.anu.map(it => fila('Anulado en contabilidad', it, mot(it))),
+      ...estado.pte.map(it => fila('Coincide, sigue pendiente', it, mot(it))),
+      ...estado.noCon.map(it => fila('No está en el Excel', it, quePasa(it.s))),
+      ...estado.noSin.map(it => fila('No está en el Excel (sin factura)', it, quePasa(it.s)))
+    ];
+    const cab = ['Resultado', 'Nº', 'Fecha', 'Agencia', 'Tienda', 'Tipo', 'Nº factura', 'Nº albarán', 'Importe GIDT', 'Importe Excel', 'Estado Excel', 'Pestaña Excel', 'Fila Excel', 'Observaciones'];
+    try {
+      const ws = XLSX.utils.aoa_to_sheet([cab, ...filas], { dateNF: 'dd/mm/yyyy' });
+      for (let r = 1; r <= filas.length; r++) [8, 9].forEach(c => { const x = ws[XLSX.utils.encode_cell({ r, c })]; if (x && x.t === 'n') x.z = '#,##0.00 "€"'; });
+      ws['!cols'] = [30, 6, 11, 16, 20, 18, 12, 13, 13, 13, 14, 16, 10, 60].map(wch => ({ wch }));
+      ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: filas.length, c: cab.length - 1 } }) };
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Comprobación');
+      const h = new Date(), dos = (n) => String(n).padStart(2, '0');
+      XLSX.writeFile(wb, `Comprobacion cobros ${h.getFullYear()}-${dos(h.getMonth() + 1)}-${dos(h.getDate())}.xlsx`);
+    } catch (err) {
+      console.error('Importar cobros (descargar):', err);
+      modalAlert('No se pudo descargar la comprobación.', { titulo: 'Error al descargar', danger: true });
+    }
+  }
+
+  function vistaResultado() {
+    box.className = 'modal-box ic-box ic-box-res';
+    const { ok, rev, anu, pte, noCon, noSin, pendientes } = estado;
+    const hora = estado.leidoEn.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    estado.filtro = { q: '', agencia: '', dif: false };
+    estado.vista = null;
+    // Cada tarjeta abre su lista. Las de marcar, sin siniestros, no se pulsan.
+    const tarjeta = (id, cls, titulo, lista, fija) => `<button type="button" class="ic-kpi ${cls}" data-ic-vista="${id}" ${lista.length || fija ? '' : 'disabled'}>
+        <b>${lista.length}</b><span>${titulo}</span><em>${lista.length ? eur(suma(lista)) : ''}</em></button>`;
+
+    box.innerHTML = cabecera(`${chipArchivo()} <span class="ic-soft">· leído a las ${hora} · ${nSin(pendientes.length)} de GIDT ${pendientes.length === 1 ? 'comprobado' : 'comprobados'}</span>`) + `
+      <div class="ic-kpis ic-kpis-5">
+        ${tarjeta('ok', 'ok', 'Cobrados que cuadran', ok)}
+        ${tarjeta('rev', 'warn', 'A revisar', rev)}
+        ${tarjeta('anu', 'anu', 'Anulados en contabilidad', anu)}
+        ${tarjeta('pte', 'pte', 'Coinciden y siguen pendientes', pte, true)}
+        ${tarjeta('no', 'no', 'No están en el Excel', [...noCon, ...noSin], true)}
       </div>
-      <div class="ic-body">${cuerpo}</div>
+      <div class="ic-barra" id="icBarra" hidden></div>
+      <div class="ic-body" id="icCuerpo"></div>
       <div class="ic-foot">
         <div class="ic-resumen" id="icResumen"></div>
         <div class="ic-foot-btns">
+          <button class="btn" data-ic-descargar title="Descargar en Excel el resultado de todos los siniestros comprobados">⬇ Descargar comprobación</button>
           <button class="btn" data-ic-otro>Subir otro Excel</button>
           <button class="btn" data-ic-cerrar>Cancelar</button>
           <button class="btn primary" id="icBtnConfirmar">✔ Confirmar</button>
         </div>
       </div>`;
+    cambiarVista(rev.length ? 'rev' : ok.length ? 'ok' : anu.length ? 'anu' : pte.length ? 'pte' : 'no');
     pintarResumen();
   }
 
@@ -391,7 +611,7 @@
     if (r) {
       r.innerHTML = marcados.length
         ? `Se marcarán <b>${cob.length}</b> como <span class="ic-pill ic-pill-cob">COBRADO</span> (${eur(totalCob)})${anu.length ? ` y <b>${anu.length}</b> como <span class="ic-pill ic-pill-anu">ANULADO</span>` : ''}`
-        : '<span class="ic-soft">No hay ningún siniestro marcado.</span>';
+        : `<span class="ic-soft">${estado.ok.length + estado.rev.length + estado.anu.length ? 'No hay ningún siniestro marcado.' : 'No hay cobros nuevos que marcar en este Excel.'}</span>`;
     }
     const b = box.querySelector('#icBtnConfirmar');
     // Sin nada marcado, el mismo botón pasa a ser "Cobros al día": no cambia
@@ -602,14 +822,23 @@
     if (e.target.closest('[data-ic-cerrar]')) { cerrar(); return; }
     if (e.target.closest('[data-ic-otro]')) { estado = null; vistaSubir(); return; }
     if (e.target.closest('#icBtnConfirmar')) { confirmar(); return; }
+    if (e.target.closest('[data-ic-descargar]')) { descargarComprobacion(); return; }
+    const tarjeta = e.target.closest('[data-ic-vista]');
+    if (tarjeta) { if (!ocupado) cambiarVista(tarjeta.dataset.icVista); return; }
     const ver = e.target.closest('[data-ic-ver]');
     if (ver) { if (typeof abrirModalPanelSiniestro === 'function') abrirModalPanelSiniestro(Number(ver.dataset.icVer)); return; }
     const head = e.target.closest('[data-ic-toggle]');
     if (head && !e.target.closest('input')) head.parentNode.classList.toggle('cerrada');
   });
 
+  box.addEventListener('input', (e) => {
+    if (e.target.matches('[data-ic-buscar]')) { estado.filtro.q = e.target.value; pintarCuerpo(); }
+  });
+
   box.addEventListener('change', (e) => {
     const t = e.target;
+    if (t.matches('[data-ic-agencia]')) { estado.filtro.agencia = t.value; pintarCuerpo(); return; }
+    if (t.matches('[data-ic-dif]')) { estado.filtro.dif = t.checked; pintarCuerpo(); return; }
     if (t.matches('[data-ic-sel]')) {
       estado.sel[t.dataset.icSel] = t.checked;
       t.closest('tr')?.classList.toggle('ic-off', !t.checked);

@@ -3740,6 +3740,29 @@ main:has(#view-analisis-comunidades.active){ padding-bottom:14px; }
 .ic-kpi.ok{ background:var(--ok-bg); } .ic-kpi.ok b{ color:var(--ok); }
 .ic-kpi.warn{ background:#FFEEDF; } .ic-kpi.warn b{ color:#B25E00; }
 .ic-kpi.anu{ background:#EEF0F3; } .ic-kpi.anu b{ color:var(--ink-soft); }
+/* Resultado: cada tarjeta es un botón que abre su lista */
+.modal-box.ic-box.ic-box-res{ max-width:1240px; min-height:min(640px, 94vh); }
+.ic-kpis-5{ grid-template-columns:repeat(5,1fr); }
+button.ic-kpi{ display:flex; flex-direction:column; justify-content:flex-start; border:2px solid transparent; text-align:left; font:inherit; color:inherit; cursor:pointer; }
+button.ic-kpi em{ display:block; min-height:17px; margin-top:2px; font-style:normal; font-size:12px; font-weight:700; color:var(--ink); }
+button.ic-kpi:hover:not(:disabled){ filter:brightness(.97); }
+button.ic-kpi:disabled{ cursor:default; }
+button.ic-kpi.sel{ border-color:var(--accent); }
+.ic-kpi.pte{ background:#E8F0FB; } .ic-kpi.pte b{ color:#1D5FAE; }
+.ic-kpi.no{ background:#FDEBEA; } .ic-kpi.no b{ color:var(--grave); }
+.ic-barra{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 20px; border-bottom:1px solid var(--border); font-size:12.5px; }
+.ic-barra[hidden]{ display:none; }
+.ic-barra input[type=text], .ic-barra select{ width:auto; border:1px solid var(--border); border-radius:8px; padding:7px 10px; font:inherit; background:var(--panel); color:var(--ink); }
+.ic-barra input[type=text]{ width:260px; }
+.ic-barra label{ display:flex; align-items:center; gap:6px; cursor:pointer; }
+.ic-barra input[type=checkbox]{ width:16px; height:16px; accent-color:var(--accent); }
+.ic-barra-n{ margin-left:auto; color:var(--ink-soft); }
+.ic-sec-pte .ic-sec-head{ background:#E8F0FB; }
+.ic-sec-no .ic-sec-head{ background:#FDEBEA; }
+.ic-tabla.ic-tabla-info td{ vertical-align:middle; }
+.ic-tabla-info .pill{ white-space:nowrap; }
+.ic-tic{ color:var(--ok); font-weight:700; margin-left:4px; }
+.ic-pill-pte{ background:#FFF3D6; color:#94600A; }
 .ic-body{ overflow-y:auto; flex:1; min-height:0; padding:4px 20px 14px; }
 .ic-sec{ margin-top:12px; border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
 .ic-sec-head{ display:flex; align-items:center; gap:10px; padding:10px 14px; background:var(--panel-muted); cursor:pointer; user-select:none; }
@@ -3776,6 +3799,15 @@ main:has(#view-analisis-comunidades.active){ padding-bottom:14px; }
 .ic-foot-btns .btn.primary:disabled{ opacity:.45; cursor:not-allowed; filter:none; }
 @media (max-width:760px){
   .ic-kpis{ grid-template-columns:repeat(2,1fr); }
+  .ic-kpis-5{ gap:8px; }
+  button.ic-kpi{ padding:7px 10px; }
+  button.ic-kpi em:empty{ display:none; }
+  .ic-barra input[type=text]{ width:100%; }
+  .ic-foot-btns{ flex-wrap:wrap; }
+  /* Se desplaza la ventana entera: la lista no cabría entre tarjetas y botones */
+  .modal-box.ic-box.ic-box-res{ overflow-y:auto; min-height:0; }
+  .ic-box-res > *{ flex:0 0 auto; }
+  .ic-box-res .ic-body{ overflow:visible; }
   .ic-hide-m{ display:none; }
   .ic-foot-btns{ margin-left:0; width:100%; justify-content:flex-end; }
 }
