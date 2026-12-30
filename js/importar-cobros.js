@@ -173,6 +173,17 @@
   }
 
   // ---------------- Cruce con GIDT ----------------
+  // ¿La factura del Excel es la de GIDT con cifras cambiadas de orden
+  // (P9 3678 por P9 6378)? Misma serie y mismas cifras. Quien llama comprueba
+  // antes que el albarán y el importe sí coinciden.
+  function esErrataFactura(kGidt, kExcel) {
+    if (!kGidt || !kExcel || kGidt === kExcel) return false;
+    const [serieG, numG] = textoFactura(kGidt).split(' '), [serieE, numE] = textoFactura(kExcel).split(' ');
+    const cifras = (n) => [...String(n || '')].sort().join('');
+    return serieG === serieE && !!numG && cifras(numG) === cifras(numE);
+  }
+  const textoErrata = (kGidt, kExcel) => `Posible errata en el Excel: pone ${textoFactura(kExcel)} y es ${textoFactura(kGidt)}`;
+
   function cruzar(filasExcel, pendientes) {
     // Índices del Excel (solo filas con estado útil: cobrado/anulado).
     const porFactura = new Map(), porAlbaran = new Map();
@@ -208,7 +219,10 @@
         if (porA.length) {
           const fe = fila.facturas[0];
           if (fe && fe !== kF) facturaExcel = textoFactura(fe);
-          motivos.push(kF
+          // Si esa factura es de otro siniestro de GIDT, o la buena está en otra
+          // fila, no es una errata.
+          const errata = !porF.length && !facturasGidt.has(fe) && mismoImporte(s.valor ?? null, fila.importe) && esErrataFactura(kF, fe);
+          motivos.push(errata ? textoErrata(kF, fe) : kF
             ? `Solo coincide el albarán. En el Excel la factura es ${facturaExcel || (fila.cargoTexto || 'otra')}`
             : 'Solo coincide el albarán (el siniestro no tiene Nº factura en GIDT)');
           if (kF && porF.length && !porF.includes(fila)) {
@@ -284,7 +298,9 @@
       let facturaExcel = null;
       if (!okF) {
         facturaExcel = textoFactura(fila.facturas[0]) || fila.cargoTexto || null;
-        motivos.push(kF ? 'La factura del Excel es otra' : 'Falta el Nº factura en GIDT');
+        const fe = fila.facturas[0];
+        const errata = okA && okI && !porFactura.has(kF) && !facturasGidt.has(fe) && esErrataFactura(kF, fe);
+        motivos.push(errata ? textoErrata(kF, fe) : kF ? 'La factura del Excel es otra' : 'Falta el Nº factura en GIDT');
       }
       if (!okA) {
         motivos.push(kA ? `El albarán del Excel es otro (${fila.entradaTexto || 'vacío'})` : 'Falta el Nº albarán en GIDT');
