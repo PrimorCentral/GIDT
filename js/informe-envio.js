@@ -463,17 +463,14 @@ function mostrarModalEnvioInforme({ conEmails, sinEmails, reenvio, sinRevisar })
       btnOk.removeEventListener('click', onOk);
       btnCancel.removeEventListener('click', onCancel);
       btnCerrar.removeEventListener('click', onCancel);
-      overlay.removeEventListener('click', onOverlay);
       resolve(resultado);
     };
     const onOk = () => cerrar(true);
     const onCancel = () => cerrar(false);
-    const onOverlay = (e) => { if (e.target === overlay) onCancel(); };
 
     btnOk.addEventListener('click', onOk);
     btnCancel.addEventListener('click', onCancel);
     btnCerrar.addEventListener('click', onCancel);
-    overlay.addEventListener('click', onOverlay);
   });
 }
 

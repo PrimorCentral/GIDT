@@ -325,9 +325,6 @@
   document.getElementById('btnCerrarNuevaAgencia')?.addEventListener('click', cerrarModalNuevaAgencia);
   document.getElementById('btnCancelarNuevaAgencia')?.addEventListener('click', cerrarModalNuevaAgencia);
   document.getElementById('btnGuardarNuevaAgencia')?.addEventListener('click', guardarNuevaAgencia);
-  document.getElementById('nuevaAgenciaModalOverlay')?.addEventListener('click', (e) => {
-    if (e.target.id === 'nuevaAgenciaModalOverlay') cerrarModalNuevaAgencia();
-  });
 
   // Se recarga SIEMPRE al entrar, para ver cambios de otros compañeros.
   document.querySelectorAll('[data-view="config-emails"]').forEach(el => {

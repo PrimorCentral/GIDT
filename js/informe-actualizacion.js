@@ -490,7 +490,6 @@ function iaMostrarModal(informe, pend) {
       btnNo.removeEventListener('click', onNo);
       btnAhoraNo.removeEventListener('click', onAhoraNo);
       btnCerrar.removeEventListener('click', onAhoraNo);
-      overlay.removeEventListener('click', onOverlay);
       resolve({ accion, claves: marcadas() });
     };
     const onEnviar = () => cerrar('ENVIAR');
@@ -503,13 +502,11 @@ function iaMostrarModal(informe, pend) {
       if (okNo) cerrar('NO_COMUNICAR');
     };
     const onAhoraNo = () => cerrar('AHORA_NO');
-    const onOverlay = (e) => { if (e.target === overlay) onAhoraNo(); };
 
     btnEnviar.addEventListener('click', onEnviar);
     btnNo.addEventListener('click', onNo);
     btnAhoraNo.addEventListener('click', onAhoraNo);
     btnCerrar.addEventListener('click', onAhoraNo);
-    overlay.addEventListener('click', onOverlay);
   });
 }
 
