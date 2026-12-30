@@ -450,7 +450,7 @@ async function haExportarExcel() {
 
   const buffer = await wb.xlsx.writeBuffer();
   const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  descargarBlob(blob, `historico-agencias-${fechaLocalISO(new Date())}.xlsx`);
+  descargarBlob(blob, `historico-agencias-${fechaParaArchivo(fechaLocalISO(new Date()))}.xlsx`);
 }
 
 document.getElementById('haBuscador')?.addEventListener('input', (e) => { haFiltroTexto = e.target.value; haPintar(); });

@@ -361,7 +361,7 @@ function psxConstruirPdf(filas, fechaDesde, fechaHasta, filtroTexto) {
 }
 
 function psxNombreArchivo(fechaDesde, fechaHasta) {
-  return `Panel de siniestros - ${fechaDesde} a ${fechaHasta}.pdf`;
+  return `Panel de siniestros - ${fechaParaArchivo(fechaDesde)} a ${fechaParaArchivo(fechaHasta)}.pdf`;
 }
 
 async function psxDescargar() {

@@ -2669,7 +2669,7 @@
 
     const buffer = await workbook.xlsx.writeBuffer();
     const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    descargarBlob(blob, `tiendas-resumido-${fechaHoyISO || new Date().toISOString().slice(0, 10)}.xlsx`);
+    descargarBlob(blob, `tiendas-resumido-${fechaParaArchivo(fechaHoyISO || new Date().toISOString())}.xlsx`);
   }
 
   // "SÁB: SEYLOTRANS 08:30 · PRUEBA: CBL (3 fechas)" para el Excel detallado.
@@ -2729,7 +2729,7 @@
 
     const buffer = await workbook.xlsx.writeBuffer();
     const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    descargarBlob(blob, `tiendas-detallado-${fechaHoyISO || new Date().toISOString().slice(0, 10)}.xlsx`);
+    descargarBlob(blob, `tiendas-detallado-${fechaParaArchivo(fechaHoyISO || new Date().toISOString())}.xlsx`);
   }
 
   const exportTiendasWrap = document.getElementById('exportTiendasWrap');

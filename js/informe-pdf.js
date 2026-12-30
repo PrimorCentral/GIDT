@@ -231,6 +231,13 @@
     return workbook;
   }
 
+  // Fecha para el nombre de los archivos que se descargan, siempre como se
+  // escribe aquí: '2026-12-30' → '30-12-2026' (la barra no vale en Windows).
+  function fechaParaArchivo(iso) {
+    const [a, m, d] = String(iso || '').slice(0, 10).split('-');
+    return d ? `${d}-${m}-${a}` : '';
+  }
+
   function descargarBlob(blob, nombreArchivo) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -449,7 +456,7 @@
       filasBrutas = recopilarFilasHoy();
       fechaTexto = `${dias[hoy.getDay()]}, ${formatearFechaCorta(hoy)}`;
       totalPalets = informeHoyCache.total_palets;
-      nombreBase = `informe-incidencias-${fechaHoyISO}`;
+      nombreBase = `informe-incidencias-${fechaParaArchivo(fechaHoyISO)}`;
     } else {
       if (!historialInformeActual) {
         await modalAlert('Consulta primero un informe para poder exportarlo.', { titulo: 'Nada que exportar' });
@@ -459,7 +466,7 @@
       const fechaInforme = new Date(historialInformeActual.fecha + 'T00:00:00');
       fechaTexto = `${dias[fechaInforme.getDay()]}, ${formatearFechaCorta(fechaInforme)}`;
       totalPalets = historialInformeActual.total_palets;
-      nombreBase = `informe-incidencias-${historialInformeActual.fecha}`;
+      nombreBase = `informe-incidencias-${fechaParaArchivo(historialInformeActual.fecha)}`;
     }
 
     if (!filasBrutas.length) {

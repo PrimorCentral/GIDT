@@ -738,11 +738,10 @@
         pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 1, margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } }
       });
       hojaResumen(resumen, gruposComprobacion().map(g => hojaDetalle(wb, g)));
-      const h = new Date(), dos = (n) => String(n).padStart(2, '0');
       const url = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
       const a = document.createElement('a');
       a.href = url;
-      a.download = `Comprobacion cobros ${h.getFullYear()}-${dos(h.getMonth() + 1)}-${dos(h.getDate())}.xlsx`;
+      a.download = `Comprobacion cobros ${fechaParaArchivo(fechaLocalISO(new Date()))}.xlsx`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
     } catch (err) {

@@ -435,7 +435,7 @@ async function exportarRankingPdf() {
 
     rpdfAnadirPiePagina(doc, margen, generadoTexto);
 
-    const nombreArchivo = `Ranking_incidencias_${desde || 'inicio'}_${hasta}.pdf`;
+    const nombreArchivo = `Ranking_incidencias_${fechaParaArchivo(desde) || 'inicio'}_${fechaParaArchivo(hasta)}.pdf`;
     doc.save(nombreArchivo);
   } catch (err) {
     console.error('Error exportando el ranking a PDF:', err);
