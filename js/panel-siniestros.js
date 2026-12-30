@@ -2415,12 +2415,57 @@ function pintarFacturaModal(s) {
   }
 }
 
+// Antes de adjuntar una factura se comprueba que sea de este siniestro:
+//  · el albarán que lleva impreso la factura tiene que ser el del siniestro;
+//  · si eso no se puede comparar, que la factura no esté ya en otro siniestro.
+// Devuelve el texto del aviso, o '' si no hay nada que avisar.
+async function psAvisoFacturaDeOtroSiniestro(s, albaranesFactura, numFactura) {
+  const corresponde = albaranCorrespondeAFactura(s.num_albaran, albaranesFactura);
+  if (corresponde === true) return '';
+  let otros = [];
+  try {
+    const { data, error } = await sb.from('panel_siniestros')
+      .select('id, tienda_nombre, agencia_nombre, num_albaran, num_factura').neq('id', s.id);
+    if (error) throw error;
+    otros = data || [];
+  } catch (err) {
+    console.error('Error buscando la factura en otros siniestros:', err);
+  }
+  const nombre = (o) => `Nº ${o.id} · ${o.tienda_nombre || o.agencia_nombre || '—'}`;
+  const norm = (t) => String(t || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+  const lineas = [];
+  if (corresponde === false) {
+    lineas.push(`Albarán de este siniestro: ${s.num_albaran}\nAlbarán que pone la factura: ${albaranesFactura.map(a => `${a.serie}-${a.numero}`).join(', ')}`);
+    const suyos = otros.filter(o => albaranCorrespondeAFactura(o.num_albaran, albaranesFactura) === true);
+    if (suyos.length) lineas.push(`Ese albarán es del siniestro ${suyos.map(nombre).join(', ')}.`);
+  }
+  const repetida = norm(numFactura) ? otros.filter(o => norm(o.num_factura) === norm(numFactura)) : [];
+  if (repetida.length) lineas.push(`La factura ${numFactura} ya está puesta en el siniestro ${repetida.map(o => `${nombre(o)}${o.num_albaran ? ` (albarán ${o.num_albaran})` : ''}`).join(', ')}.`);
+  return lineas.join('\n\n');
+}
+
 document.getElementById('psFacturaInput')?.addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   if (!file || !panelActivoId) return;
   const errEl = document.getElementById('psFacturaError');
   errEl.style.display = 'none';
   try {
+    const esPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+    let numeroFacturaPdf = null;
+    if (esPdf) {
+      document.getElementById('cargandoEnvioTexto').textContent = 'Comprobando factura…';
+      document.getElementById('cargandoEnvioOverlay').classList.add('show');
+      numeroFacturaPdf = await extraerNumFacturaDePdf(file);
+      const aviso = await psAvisoFacturaDeOtroSiniestro(psSiniestroPorId(panelActivoId), await extraerAlbaranesDeFacturaPdf(file), numeroFacturaPdf);
+      if (aviso) {
+        // Se quita "Comprobando…" para que el aviso no quede tapado.
+        document.getElementById('cargandoEnvioOverlay').classList.remove('show');
+        const seguir = await modalConfirm(`Puede que esta factura no sea de este siniestro.\n\n${aviso}\n\n¿Adjuntarla de todas formas?`,
+          { titulo: 'Revisa la factura', icono: '⚠️', danger: true, textoOk: 'Adjuntar igualmente', textoCancel: 'No adjuntar' });
+        if (!seguir) return;
+      }
+    }
+
     document.getElementById('cargandoEnvioTexto').textContent = 'Subiendo factura…';
     document.getElementById('cargandoEnvioOverlay').classList.add('show');
 
@@ -2442,7 +2487,7 @@ document.getElementById('psFacturaInput')?.addEventListener('change', async (e) 
     const campoFacturaNum = document.getElementById('psFacturaNum');
     let numeroFacturaDetectado = null;
     if (!campoFacturaNum.value.trim()) {
-      numeroFacturaDetectado = await extraerNumFacturaDePdf(file);
+      numeroFacturaDetectado = numeroFacturaPdf;
     }
 
     const facturaAdjuntadaEn = new Date().toISOString();

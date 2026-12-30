@@ -173,3 +173,42 @@ async function extraerNumFacturaDePdf(fuente) {
     return null;
   }
 }
+
+// ---------------------------------------------------------------
+// Albarán (o albaranes) del que sale la factura, a partir de su PDF
+// ---------------------------------------------------------------
+// Las facturas llevan una línea "Automatico desde albaran de compra
+// 05 4625.544 44,36 €": serie (2 cifras) y número, con punto de miles.
+// Es el Num.Entrada del albarán (054625544). Con las series cuyo número
+// se guarda en GIDT sin la serie delante (p. ej. 240722) también vale:
+// ver albaranCorrespondeAFactura().
+// Devuelve [{ serie, numero }]; vacío si no aparece o no se puede leer.
+async function extraerAlbaranesDeFacturaPdf(file) {
+  if (typeof pdfjsLib === 'undefined') return [];
+  asegurarPdfWorker();
+  try {
+    const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+    const lista = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const contenido = await (await pdf.getPage(i)).getTextContent();
+      const texto = contenido.items.map(it => it.str).join(' ');
+      for (const m of texto.matchAll(/albar[aá]n\s+de\s+compra\s+(\d{2})\s*(\d[\d.]{3,})/gi)) {
+        const numero = m[2].replace(/\D/g, '');
+        if (!lista.some(a => a.serie === m[1] && a.numero === numero)) lista.push({ serie: m[1], numero });
+      }
+    }
+    return lista;
+  } catch (err) {
+    console.error('Error leyendo el albarán de la factura:', err);
+    return [];
+  }
+}
+
+// ¿El Nº albarán de GIDT es alguno de los que pone la factura?
+// null = no se puede comparar (falta el dato en alguno de los dos sitios).
+function albaranCorrespondeAFactura(numAlbaran, albaranesFactura) {
+  const sinCeros = (t) => String(t ?? '').replace(/\D/g, '').replace(/^0+/, '');
+  const n = sinCeros(numAlbaran);
+  if (n.length < 5 || !albaranesFactura.length) return null;
+  return albaranesFactura.some(a => sinCeros(a.serie + a.numero) === n || sinCeros(a.numero) === n);
+}
