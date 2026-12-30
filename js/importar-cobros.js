@@ -470,7 +470,7 @@
         usuario: usuarioActual() || 'Sistema',
         categoria: 'siniestros',
         accion: 'Importar cobros',
-        detalle: `Cobros al día, sin siniestros marcados, desde «${estado.archivo.name}»`,
+        detalle: `Cobros al día, ${sinMarcar ? `${sinMarcar} ${sinMarcar === 1 ? 'siniestro encontrado' : 'siniestros encontrados'} sin marcar` : 'sin cambios en el Excel'}, desde «${estado.archivo.name}»`,
         creado_en: new Date().toISOString()
       });
       if (error) throw error;
