@@ -138,6 +138,8 @@
       progreso?.(h, nombres.length, nombreHoja);
       const datos = XLSX.utils.sheet_to_json(wb.Sheets[nombreHoja], { header: 1, raw: true, defval: null, blankrows: false });
       if (!datos.length) continue;
+      // Fila real de cada una en el Excel (arriba se saltan las vacías).
+      const numFila = XLSX.utils.sheet_to_json(wb.Sheets[nombreHoja], { header: 'A', raw: true, defval: null, blankrows: false }).map(o => o.__rowNum__ + 1);
       // Cabecera: primera fila. Se toma la primera columna con cada nombre.
       const cab = {};
       (datos[0] || []).forEach((v, col) => {
@@ -154,7 +156,7 @@
         if (!cargo && !entrada) continue;
         filas.push({
           hoja: nombreHoja,
-          fila: n + 1,
+          fila: numFila[n] ?? n + 1,
           tienda: texto(celda(r, 'TIENDA')),
           importe: numero(celda(r, 'IMPORTE')),
           cargoTexto: cargo,
@@ -539,36 +541,215 @@
     }
   }
 
-  // Excel con el resultado de los siniestros comprobados (todos, sin filtros).
-  function descargarComprobacion() {
-    const fila = (resultado, it, obs) => {
-      const s = it.s, f = it.fila;
-      const [a, m, d] = String(s.fecha || '').slice(0, 10).split('-').map(Number);
-      return [resultado, s.id, a ? new Date(a, m - 1, d, 12) : '', s.agencia_nombre || '', s.tienda_nombre || '', s.tipo || '', s.num_factura || '', s.num_albaran || '',
-        s.valor === null || s.valor === undefined ? '' : Number(s.valor), f?.importe ?? '', f ? (f.estadoTexto || 'SIN ESTADO') : '', f?.hoja || '', f?.fila ?? '', obs];
+  // ---------------- Descargar comprobación ----------------
+  // Excel con todos los siniestros comprobados (sin filtros): una hoja de
+  // resumen y otra por cada grupo que tenga siniestros.
+  const xBorde = (() => { const b = { style: 'thin', color: { argb: 'FFD9DEE4' } }; return { top: b, left: b, bottom: b, right: b }; })();
+  function xCelda(ws, f, c, v, o = {}) {
+    const x = ws.getCell(f, c);
+    x.value = v;
+    x.font = { name: 'Arial', size: o.size || 10, bold: !!o.bold, color: { argb: o.color || 'FF12181F' } };
+    x.alignment = { vertical: 'middle', horizontal: o.al || 'left', wrapText: !!o.wrap, indent: o.borde === false || o.al === 'center' ? 0 : 1 };
+    if (o.fill) x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: o.fill } };
+    if (o.fmt) x.numFmt = o.fmt;
+    if (o.borde !== false) x.border = xBorde;
+    return x;
+  }
+  const X_EUR = '#,##0.00 "€"', X_CAB = 'FF12181F', X_MAL = 'FFFFE3D1', X_GRIS = 'FF5B6673';
+  const xLetra = (n) => XLSX.utils.encode_col(n - 1);
+
+  // Lo que pone el Excel para ese siniestro y qué datos no coinciden.
+  function datosExcel(it) {
+    const { s, fila: f } = it;
+    const kF = normFactura(s.num_factura), kA = normAlbaran(s.num_albaran);
+    const okF = !!kF && f.facturas.includes(kF), okA = !!kA && f.albaranes.includes(kA);
+    return {
+      okF, okA, okI: mismoImporte(s.valor ?? null, f.importe),
+      factura: okF ? textoFactura(kF) : (textoFactura(f.facturas[0]) || f.cargoTexto || ''),
+      albaran: f.entradaTexto || ''
     };
-    const mot = (it) => it.motivos.join(' · ');
-    const filas = [
-      ...estado.ok.map(it => fila('Cobrado, cuadra', it, mot(it))),
-      ...estado.rev.map(it => fila('A revisar', it, mot(it))),
-      ...estado.anu.map(it => fila('Anulado en contabilidad', it, mot(it))),
-      ...estado.pte.map(it => fila('Coincide, sigue pendiente', it, mot(it))),
-      ...estado.noCon.map(it => fila('No está en el Excel', it, quePasa(it.s))),
-      ...estado.noSin.map(it => fila('No está en el Excel (sin factura)', it, quePasa(it.s)))
+  }
+
+  function gruposComprobacion() {
+    const conDif = estado.pte.filter(it => it.motivos.length), iguales = estado.pte.filter(it => !it.motivos.length);
+    return [
+      { hoja: 'COBRADOS', titulo: 'Cobrados que cuadran', que: 'Marcar como COBRADO en GIDT', color: 'FF1F8A4C', tipo: 'excel', lista: estado.ok },
+      { hoja: 'COBRADOS A REVISAR', titulo: 'Cobrados o abonados a revisar', que: 'Comprobar antes de marcarlos', color: 'FFB25E00', tipo: 'excel', lista: estado.rev },
+      { hoja: 'ANULADOS', titulo: 'Anulados en contabilidad', que: 'Marcar como ANULADO en GIDT', color: 'FF5B6673', tipo: 'excel', lista: estado.anu },
+      { hoja: 'CON DIFERENCIAS', titulo: 'Pendientes con alguna diferencia', que: 'Corregir el dato en GIDT o avisar a contabilidad', color: 'FFFF7A1A', tipo: 'excel', lista: conDif },
+      { hoja: 'PREGUNTAR CONTABILIDAD', titulo: 'Con factura, pero no están en el Excel', que: 'Preguntar a contabilidad', color: 'FFD0291C', tipo: 'no', lista: estado.noCon },
+      { hoja: 'SIN FACTURA', titulo: 'Sin factura todavía', que: 'Adjuntar la factura en GIDT cuando llegue', color: 'FF8A94A0', tipo: 'no', lista: estado.noSin },
+      { hoja: 'COINCIDEN', titulo: 'Coinciden y siguen pendientes de cobro', que: 'Nada: solo falta que se cobren', color: 'FF1D5FAE', tipo: 'excel', lista: iguales }
+    ].filter(g => g.lista.length).map(g => ({
+      ...g,
+      lista: [...g.lista].sort((a, b) => (a.s.agencia_nombre || '').localeCompare(b.s.agencia_nombre || '') || (a.s.fecha || '').localeCompare(b.s.fecha || '') || a.s.id - b.s.id)
+    }));
+  }
+
+  const X_CAB_FILA = 5; // fila de los encabezados en las hojas de detalle
+  function hojaDetalle(wb, g) {
+    const ws = wb.addWorksheet(g.hoja, {
+      properties: { tabColor: { argb: g.color } },
+      views: [{ state: 'frozen', ySplit: X_CAB_FILA, showGridLines: false }],
+      pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: `${X_CAB_FILA}:${X_CAB_FILA}`, margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.5, header: 0.2, footer: 0.2 } },
+      headerFooter: { oddFooter: '&L&A&RPágina &P de &N' }
+    });
+    const conMotivo = g.lista.some(it => it.motivos?.length);
+    const COLS = [
+      ['Nº', 7, 'center'], ['Fecha', 12, 'center'], ['Agencia', 16], ['Tienda', 21], ['Tipo', 19, 'center'],
+      ...(g.tipo === 'excel' ? [
+        ['Factura GIDT', 13, 'center'], ['Factura Excel', 14, 'center'], ['Albarán GIDT', 13, 'center'], ['Albarán Excel', 14, 'center'],
+        ['Importe GIDT', 14, 'right'], ['Importe Excel', 14, 'right'], ['Diferencia', 13, 'right'],
+        ['Estado Excel', 14, 'center'], ['Pestaña', 24], ['Fila', 7, 'center'], ...(conMotivo ? [['Qué revisar', 48]] : [])
+      ] : [
+        ['Nº factura', 13, 'center'], ['Nº albarán', 13, 'center'], ['Importe', 14, 'right'], ['Días abierto', 13, 'center'], g.hoja === 'PREGUNTAR CONTABILIDAD' ? ['Respuesta de contabilidad', 44] : ['Qué falta', 40]
+      ])
     ];
-    const cab = ['Resultado', 'Nº', 'Fecha', 'Agencia', 'Tienda', 'Tipo', 'Nº factura', 'Nº albarán', 'Importe GIDT', 'Importe Excel', 'Estado Excel', 'Pestaña Excel', 'Fila Excel', 'Observaciones'];
+    COLS.forEach((c, i) => { ws.getColumn(i + 1).width = c[1]; });
+    const ini = X_CAB_FILA + 1, fin = X_CAB_FILA + g.lista.length;
+
+    xCelda(ws, 1, 1, g.titulo, { bold: true, size: 15, borde: false });
+    xCelda(ws, 2, 1, `Qué hacer: ${g.que}`, { color: X_GRIS, borde: false });
+    ws.getRow(1).height = 24;
+    // Total encima de los encabezados: suma solo lo que deje ver el filtro.
+    const total = (c, vals, fmt = X_EUR) => xCelda(ws, 4, c, { formula: `SUBTOTAL(109,${xLetra(c)}${ini}:${xLetra(c)}${fin})`, result: vals.reduce((t, v) => t + (Number(v) || 0), 0) }, { bold: true, al: 'right', fmt, fill: 'FFF3F5F7' });
+    xCelda(ws, 4, 1, { formula: `SUBTOTAL(103,A${ini}:A${fin})`, result: g.lista.length }, { bold: true, al: 'center', fill: 'FFF3F5F7' });
+    xCelda(ws, 4, 2, g.lista.length === 1 ? 'siniestro' : 'siniestros', { bold: true, fill: 'FFF3F5F7' });
+
+    COLS.forEach((c, i) => xCelda(ws, X_CAB_FILA, i + 1, c[0], { bold: true, color: 'FFFFFFFF', fill: X_CAB, al: 'center', wrap: true }));
+    ws.getRow(X_CAB_FILA).height = 24;
+
+    const difs = [];
+    g.lista.forEach((it, k) => {
+      const f = ini + k, s = it.s;
+      const [a, m, d] = String(s.fecha || '').slice(0, 10).split('-').map(Number);
+      const valor = s.valor === null || s.valor === undefined ? null : Number(s.valor);
+      const pon = (c, v, o = {}) => xCelda(ws, f, c, v, { al: COLS[c - 1][2], ...o });
+      pon(1, s.id, { bold: true });
+      // UTC: ExcelJS guarda la fecha en UTC y si no saldría el día anterior.
+      pon(2, a ? new Date(Date.UTC(a, m - 1, d)) : null, { fmt: 'dd/mm/yyyy' });
+      pon(3, s.agencia_nombre || '—');
+      pon(4, s.tienda_nombre || '—');
+      pon(5, s.tipo || '—', { color: s.tipo === 'ROTURA' ? 'FF1D5FAE' : 'FFC4281C' });
+      if (g.tipo === 'excel') {
+        const x = datosExcel(it), ex = it.fila;
+        pon(6, s.num_factura || 'Falta', x.okF ? {} : { fill: X_MAL });
+        pon(7, x.factura || '—', x.okF ? {} : { fill: X_MAL, bold: true });
+        pon(8, s.num_albaran || 'Falta', x.okA ? {} : { fill: X_MAL });
+        pon(9, x.albaran || '—', x.okA ? {} : { fill: X_MAL, bold: true });
+        pon(10, valor ?? 'Falta', { fmt: X_EUR, ...(x.okI ? {} : { fill: X_MAL }) });
+        pon(11, ex.importe ?? '—', { fmt: X_EUR, ...(x.okI ? {} : { fill: X_MAL, bold: true }) });
+        // Solo se resta cuando están los dos importes.
+        const dif = valor !== null && ex.importe !== null ? Math.round((ex.importe - valor) * 100) / 100 : '';
+        difs.push(dif);
+        pon(12, { formula: `IF(COUNT(J${f}:K${f})=2,ROUND(K${f}-J${f},2),"")`, result: dif }, { fmt: '+#,##0.00 "€";-#,##0.00 "€";"—"', color: dif ? 'FFC4281C' : X_GRIS, bold: !!dif });
+        pon(13, ex.estadoTexto || 'SIN ESTADO');
+        pon(14, ex.hoja, { color: X_GRIS });
+        pon(15, ex.fila, { color: X_GRIS });
+        if (conMotivo) {
+          pon(16, it.motivos.join('\n'), { wrap: true });
+          ws.getRow(f).height = Math.max(18, 14 * it.motivos.reduce((n, t) => n + Math.ceil(t.length / 46), 0) + 4);
+        } else ws.getRow(f).height = 18;
+      } else {
+        const falta = 'FFFFF1E6';
+        pon(6, s.num_factura || 'Falta', s.num_factura ? {} : { fill: falta });
+        pon(7, s.num_albaran || 'Falta', s.num_albaran ? {} : { fill: falta });
+        pon(8, valor ?? '—', { fmt: X_EUR });
+        const dias = diasDesde(s.fecha);
+        pon(9, dias, dias > 60 ? { bold: true, color: 'FFC4281C' } : {});
+        pon(10, g.hoja === 'PREGUNTAR CONTABILIDAD' ? null : quePasa(s)); // la respuesta se escribe a mano
+        ws.getRow(f).height = 18;
+      }
+    });
+    if (g.tipo === 'excel') {
+      total(10, g.lista.map(it => it.s.valor)); total(11, g.lista.map(it => it.fila.importe)); total(12, difs, '+#,##0.00 "€";-#,##0.00 "€";"—"');
+    } else total(8, g.lista.map(it => it.s.valor));
+    ws.autoFilter = { from: { row: X_CAB_FILA, column: 1 }, to: { row: fin, column: COLS.length } };
+    return { ...g, ini, fin, colImporte: g.tipo === 'excel' ? 'J' : 'H' };
+  }
+
+  function hojaResumen(ws, grupos) {
+    const n = grupos.length;
+    [38, ...grupos.map(() => 17), 14, 16].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+    const l = estado.leidoEn, dos = (x) => String(x).padStart(2, '0');
+    xCelda(ws, 1, 1, 'Comprobación de cobros de siniestros', { bold: true, size: 16, borde: false });
+    ws.getRow(1).height = 26;
+    xCelda(ws, 2, 1, `Excel de contabilidad: ${estado.archivo.name}`, { color: X_GRIS, borde: false });
+    xCelda(ws, 3, 1, `Comprobado el ${dos(l.getDate())}/${dos(l.getMonth() + 1)}/${l.getFullYear()} a las ${dos(l.getHours())}:${dos(l.getMinutes())}${usuarioActual() ? ` por ${usuarioActual()}` : ''}. Solo siniestros que estaban en PDTE COBRO.`, { color: X_GRIS, borde: false });
+
+    const rango = (g, col) => `'${g.hoja}'!$${col}$${g.ini}:$${col}$${g.fin}`;
+    const imp = (lista) => lista.reduce((t, it) => t + (Number(it.s.valor) || 0), 0);
+    const cab = (f, textos) => { textos.forEach((t, i) => xCelda(ws, f, i + 1, t, { bold: true, color: 'FFFFFFFF', fill: X_CAB, al: i ? 'center' : 'left', wrap: true })); ws.getRow(f).height = 32; };
+
+    // Tabla 1: por resultado
+    let f = 5;
+    cab(f, ['Resultado', 'Siniestros', 'Importe GIDT', 'Qué hacer']);
+    ws.mergeCells(f, 4, f, 6);
+    const ini1 = f + 1;
+    grupos.forEach((g) => {
+      f++;
+      xCelda(ws, f, 1, { text: g.titulo, hyperlink: `#'${g.hoja}'!A1`, tooltip: 'Ir a la lista' }, { bold: true, color: g.color });
+      xCelda(ws, f, 2, { formula: `COUNT(${rango(g, 'A')})`, result: g.lista.length }, { al: 'center' });
+      xCelda(ws, f, 3, { formula: `SUM(${rango(g, g.colImporte)})`, result: imp(g.lista) }, { al: 'right', fmt: X_EUR });
+      xCelda(ws, f, 4, g.que); xCelda(ws, f, 5, null); xCelda(ws, f, 6, null);
+      ws.mergeCells(f, 4, f, 6);
+      ws.getRow(f).height = 20;
+    });
+    const todos = grupos.flatMap(g => g.lista);
+    const totalFila = (fila, col, desde, hasta, res, o) => xCelda(ws, fila, col, { formula: `SUM(${xLetra(col)}${desde}:${xLetra(col)}${hasta})`, result: res }, { bold: true, al: 'center', fill: 'FFF3F5F7', ...o });
+    f++;
+    xCelda(ws, f, 1, 'TOTAL', { bold: true, fill: 'FFF3F5F7' });
+    totalFila(f, 2, ini1, f - 1, todos.length);
+    totalFila(f, 3, ini1, f - 1, imp(todos), { al: 'right', fmt: X_EUR });
+    ws.getRow(f).height = 20;
+    xCelda(ws, f + 1, 1, 'Los siniestros sin importe en GIDT no suman. Pulsa un resultado para ir a su lista.', { size: 9, color: X_GRIS, borde: false });
+
+    // Tabla 2: por agencia
+    f += 3;
+    xCelda(ws, f, 1, 'Por agencia', { bold: true, size: 12, borde: false });
+    f++;
+    cab(f, ['Agencia', ...grupos.map(g => g.hoja), 'TOTAL', 'Importe GIDT']);
+    const ini2 = f + 1;
+    const agencias = [...new Set(todos.map(it => it.s.agencia_nombre || '—'))].sort((a, b) => a.localeCompare(b));
+    const de = (lista, a) => lista.filter(it => (it.s.agencia_nombre || '—') === a);
+    agencias.forEach((a) => {
+      f++;
+      xCelda(ws, f, 1, a);
+      grupos.forEach((g, i) => xCelda(ws, f, i + 2, { formula: `COUNTIF(${rango(g, 'C')},$A${f})`, result: de(g.lista, a).length }, { al: 'center', fmt: '0;-0;"–"' }));
+      xCelda(ws, f, n + 2, { formula: `SUM(B${f}:${xLetra(n + 1)}${f})`, result: de(todos, a).length }, { bold: true, al: 'center' });
+      xCelda(ws, f, n + 3, { formula: grupos.map(g => `SUMIF(${rango(g, 'C')},$A${f},${rango(g, g.colImporte)})`).join('+'), result: imp(de(todos, a)) }, { al: 'right', fmt: X_EUR });
+      ws.getRow(f).height = 18;
+    });
+    f++;
+    xCelda(ws, f, 1, 'TOTAL', { bold: true, fill: 'FFF3F5F7' });
+    grupos.forEach((g, i) => totalFila(f, i + 2, ini2, f - 1, g.lista.length));
+    totalFila(f, n + 2, ini2, f - 1, todos.length);
+    totalFila(f, n + 3, ini2, f - 1, imp(todos), { al: 'right', fmt: X_EUR });
+    ws.getRow(f).height = 20;
+  }
+
+  async function descargarComprobacion() {
+    const btn = box.querySelector('[data-ic-descargar]');
+    if (btn) btn.disabled = true;
     try {
-      const ws = XLSX.utils.aoa_to_sheet([cab, ...filas], { dateNF: 'dd/mm/yyyy' });
-      for (let r = 1; r <= filas.length; r++) [8, 9].forEach(c => { const x = ws[XLSX.utils.encode_cell({ r, c })]; if (x && x.t === 'n') x.z = '#,##0.00 "€"'; });
-      ws['!cols'] = [30, 6, 11, 16, 20, 18, 12, 13, 13, 13, 14, 16, 10, 60].map(wch => ({ wch }));
-      ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: filas.length, c: cab.length - 1 } }) };
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Comprobación');
+      const wb = new window.ExcelJS.Workbook();
+      const resumen = wb.addWorksheet('RESUMEN', {
+        properties: { tabColor: { argb: X_CAB } }, views: [{ showGridLines: false }],
+        pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 1, margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } }
+      });
+      hojaResumen(resumen, gruposComprobacion().map(g => hojaDetalle(wb, g)));
       const h = new Date(), dos = (n) => String(n).padStart(2, '0');
-      XLSX.writeFile(wb, `Comprobacion cobros ${h.getFullYear()}-${dos(h.getMonth() + 1)}-${dos(h.getDate())}.xlsx`);
+      const url = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Comprobacion cobros ${h.getFullYear()}-${dos(h.getMonth() + 1)}-${dos(h.getDate())}.xlsx`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
     } catch (err) {
       console.error('Importar cobros (descargar):', err);
-      modalAlert('No se pudo descargar la comprobación.', { titulo: 'Error al descargar', danger: true });
+      await modalAlert('No se pudo descargar la comprobación.', { titulo: 'Error al descargar', danger: true });
+    } finally {
+      if (btn) btn.disabled = false;
     }
   }
 
