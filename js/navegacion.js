@@ -74,6 +74,9 @@ async function recargarConGiro(btn, ...cargas) {
   // ---------------------------------------------------------------
   // Dropdowns de la barra de navegación (Informes / Siniestros / Configuración)
   // Sistema genérico: al abrir uno se cierran los demás.
+  // Con el ratón (como en SALIDAS) se abren solos al pasar por encima y se
+  // cierran al salir, con una pequeña espera para poder bajar a la lista sin
+  // que se cierre. En pantallas táctiles y con el teclado, al pulsar.
   // ---------------------------------------------------------------
   const dropdownsNav = [
     { btn: document.getElementById('btnInformesDropdown'),  panel: document.getElementById('informesDropdown') },
@@ -87,22 +90,49 @@ async function recargarConGiro(btn, ...cargas) {
       if (d.panel === excepto) return;
       d.panel.classList.remove('open');
       d.btn.classList.remove('open');
+      delete d.panel.dataset.porRaton;
     });
   }
+
+  function abrirDropdown({ btn, panel }) {
+    cerrarTodosLosDropdowns();
+    panel.classList.add('open');
+    btn.classList.add('open');
+    const rectBtn = btn.getBoundingClientRect();
+    const rectNav = document.querySelector('nav.tabs').getBoundingClientRect();
+    panel.style.left = (rectBtn.left - rectNav.left) + 'px';
+  }
+
+  let relojDropdownNav = null;
 
   dropdownsNav.forEach(({ btn, panel }) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const yaAbierto = panel.classList.contains('open');
-      cerrarTodosLosDropdowns();
-      if (!yaAbierto) {
-        panel.classList.add('open');
-        btn.classList.add('open');
-        const rectBtn = btn.getBoundingClientRect();
-        const rectNav = document.querySelector('nav.tabs').getBoundingClientRect();
-        panel.style.left = (rectBtn.left - rectNav.left) + 'px';
-      }
+      // Abierto al pasar el ratón: el clic no lo cierra (se quedaría cerrado
+      // con el ratón encima).
+      if (yaAbierto && panel.dataset.porRaton === '1') return;
+      if (yaAbierto) cerrarTodosLosDropdowns();
+      else abrirDropdown({ btn, panel });
     });
+
+    btn.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      clearTimeout(relojDropdownNav);
+      if (panel.classList.contains('open')) return;
+      abrirDropdown({ btn, panel });
+      panel.dataset.porRaton = '1';
+    });
+    panel.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse') clearTimeout(relojDropdownNav);
+    });
+    [btn, panel].forEach(el => el.addEventListener('pointerleave', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      clearTimeout(relojDropdownNav);
+      relojDropdownNav = setTimeout(() => {
+        if (panel.dataset.porRaton === '1') cerrarTodosLosDropdowns();
+      }, 180);
+    }));
 
     panel.querySelectorAll('button[data-view]').forEach(item => {
       item.addEventListener('click', async () => {
