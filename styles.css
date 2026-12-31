@@ -2554,6 +2554,15 @@ main:has(#view-config-supervisores.active){ padding-bottom:14px; }
 .tabla-reporte-mensual th:nth-child(1), .tabla-reporte-mensual td:nth-child(1){ min-width:140px; }
 .tabla-reporte-mensual th:nth-child(2), .tabla-reporte-mensual td:nth-child(2){ min-width:170px; }
 .tabla-reporte-mensual th:nth-child(3), .tabla-reporte-mensual td:nth-child(3){ min-width:120px; }
+/* Que quepan los 31 días y el Total sin scroll horizontal: las tres primeras
+   columnas ocupan solo lo que mide su texto y los días se reparten el resto
+   a partes iguales. Si la ventana es estrecha, vuelve a salir el scroll. */
+#contenidoReportesMensuales .tabla-reporte-mensual{ width:100%; }
+#contenidoReportesMensuales .tabla-reporte-mensual th:nth-child(-n+3){ min-width:0; width:1%; }
+#contenidoReportesMensuales .tabla-reporte-mensual td.rm-col-fija{ min-width:0; padding:4px 10px; }
+#contenidoReportesMensuales .tabla-reporte-mensual td:not(.rm-col-fija){ min-width:0; padding:4px 2px; }
+#contenidoReportesMensuales .tabla-reporte-mensual td.rm-td-baja{ font-size:10px; letter-spacing:0; }
+#contenidoReportesMensuales .tabla-reporte-mensual th:nth-child(n+4){ min-width:30px; width:3%; padding:4px 2px; }
 .tabla-reporte-mensual td.rm-td-ok{ color:var(--ink-soft); font-weight:600; }
 .tabla-reporte-mensual td.rm-td-pendiente{ color:var(--ink-soft); opacity:.4; }
 .tabla-reporte-mensual td.rm-td-cambio{
