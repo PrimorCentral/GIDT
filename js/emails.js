@@ -20,7 +20,7 @@
 
   // ---------------- Lista (mismo estilo que Gestor de Flota) ----------------
   // Filtros a la vista, pestañas, tabla y menú de fila (clases .lst-* de
-  // styles.css). La lista sale ya cargada al entrar; los filtros se aplican
+  // styles.css, menú de fila en js/listas.js). La lista sale ya cargada al entrar; los filtros se aplican
   // al pulsar Buscar (o Intro) y el buscador de la barra, al escribir.
 
   let agenciasLista = [];             // todas, activas y de baja
@@ -38,7 +38,6 @@
   ];
 
   const agEl = (id) => document.getElementById(id);
-  const agNormalizar = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
   const textoNumTiendas = (n) => n ? `${n} tienda${n === 1 ? '' : 's'}` : 'Sin tiendas';
 
   function emailValido(email) {
@@ -110,8 +109,8 @@
   function pintarListaAgencias() {
     cerrarMenuFila();
     pintarPestanasAgencias();
-    const nombre = agNormalizar(agEl('agFiltroNombre').value);
-    const correo = agNormalizar(agEl('agFiltroCorreo').value);
+    const nombre = lstNormalizar(agEl('agFiltroNombre').value);
+    const correo = lstNormalizar(agEl('agFiltroCorreo').value);
     const grupo = agEl('agFiltroGrupo').value;
     const dest = agEl('agFiltroDest').value;
     const estado = agEl('agFiltroEstado').value;
@@ -121,13 +120,13 @@
       return (!estado || (estado === 'activas') === (ag.activo !== false))
         && (!grupo || ag.grupo_envio === grupo)
         && (!dest || (dest === 'si') === emails.length > 0)
-        && (!nombre || agNormalizar(`${ag.nombre} ${ag.nombre_comercial || ''}`).includes(nombre))
-        && (!correo || emails.some(em => agNormalizar(em).includes(correo)));
+        && (!nombre || lstNormalizar(`${ag.nombre} ${ag.nombre_comercial || ''}`).includes(nombre))
+        && (!correo || emails.some(em => lstNormalizar(em).includes(correo)));
     });
-    const palabras = agNormalizar(agEl('agBuscador').value).split(/\s+/).filter(Boolean);
+    const palabras = lstNormalizar(agEl('agBuscador').value).split(/\s+/).filter(Boolean);
     const visibles = palabras.length
       ? filtradas.filter(ag => {
-          const todo = agNormalizar([ag.nombre, ag.nombre_comercial, ag.grupo_envio, ...(ag.emails || [])].join(' '));
+          const todo = lstNormalizar([ag.nombre, ag.nombre_comercial, ag.grupo_envio, ...(ag.emails || [])].join(' '));
           return palabras.every(p => todo.includes(p));
         })
       : filtradas;
@@ -175,42 +174,13 @@
     }
   }
 
-  // ---------------- Menú de la fila ----------------
-
-  let menuFilaBoton = null;
-
-  function cerrarMenuFila() {
-    if (!menuFilaBoton) return;
-    menuFilaBoton.setAttribute('aria-expanded', 'false');
-    menuFilaBoton.closest('tr')?.classList.remove('sel');
-    menuFilaBoton = null;
-    agEl('lstMenu').classList.remove('ver');
-  }
-
-  function abrirMenuFila(boton, ag) {
-    const era = menuFilaBoton === boton;
-    cerrarMenuFila();
-    if (era) return;
-    const menu = agEl('lstMenu');
-    const deBaja = ag.activo === false;
-    menu.innerHTML = `
-      <button type="button" role="menuitem" class="lst-libre" data-op="ficha"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.2c.6-1.6 1.8-2.4 3.2-2.4s2.6.8 3.2 2.4M14.5 10h3.5M14.5 13.5h3.5"/></svg>Abrir la ficha</button>
-      ${deBaja
-        ? '<button type="button" role="menuitem" data-op="reactivar" data-ag-permiso><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14l-5-5 5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Reactivar</button>'
-        : '<button type="button" role="menuitem" class="peligro" data-op="baja" data-ag-permiso><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></svg>Dar de baja</button>'}`;
-    menu.querySelectorAll('[data-op]').forEach(b => b.addEventListener('click', () => {
-      cerrarMenuFila();
-      if (b.dataset.op === 'ficha') abrirFichaAgencia(ag);
-      else if (b.dataset.op === 'baja') darDeBajaAgencia(ag.id, ag.nombre);
-      else reactivarAgencia(ag.id, ag.nombre);
-    }));
-    const r = boton.getBoundingClientRect(), alto = menu.offsetHeight;
-    menu.style.left = `${Math.round(r.left)}px`;
-    menu.style.top = `${Math.round(r.bottom + 4 + alto > window.innerHeight - 8 ? Math.max(8, r.top - 4 - alto) : r.bottom + 4)}px`;
-    menu.classList.add('ver');
-    boton.setAttribute('aria-expanded', 'true');
-    boton.closest('tr').classList.add('sel');
-    menuFilaBoton = boton;
+  function menuAgencia(ag) {
+    return [
+      { txt: 'Abrir la ficha', ico: 'ficha', hacer: () => abrirFichaAgencia(ag) },
+      ag.activo === false
+        ? { txt: 'Reactivar', ico: 'volver', permiso: 'config_emails', hacer: () => reactivarAgencia(ag.id, ag.nombre) }
+        : { txt: 'Dar de baja', ico: 'baja', peligro: true, permiso: 'config_emails', hacer: () => darDeBajaAgencia(ag.id, ag.nombre) }
+    ];
   }
 
   // Tras dar de baja / reactivar: recarga esta lista y la caché de
@@ -464,14 +434,10 @@
     if (!b) return;
     const ag = agenciasLista.find(x => String(x.id) === b.closest('tr')?.dataset.agencia);
     if (!ag) return;
-    if (b.classList.contains('lst-menu')) abrirMenuFila(b, ag);
+    if (b.classList.contains('lst-menu')) abrirMenuFila(b, menuAgencia(ag));
     else abrirFichaAgencia(ag);
   });
   agEl('listaEmailsAgencias').addEventListener('scroll', cerrarMenuFila);
-  window.addEventListener('resize', cerrarMenuFila);
-  document.addEventListener('click', e => {
-    if (menuFilaBoton && !e.target.closest('#lstMenu') && !e.target.closest('.lst-menu')) cerrarMenuFila();
-  });
 
   agEl('agFichaCerrar').addEventListener('click', intentarCerrarFichaAgencia);
   agEl('agFichaGuardar').addEventListener('click', guardarFichaAgencia);
@@ -488,7 +454,6 @@
   // Un clic fuera NO cierra la ficha (solo la ✕ o Escape).
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
-    if (menuFilaBoton) { cerrarMenuFila(); return; }
     if (fichaAgencia && !agEl('modalOverlay')?.classList.contains('show')) intentarCerrarFichaAgencia();
   });
 

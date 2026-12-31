@@ -551,13 +551,6 @@
     padding:12px 16px; border-bottom:1px solid var(--border); vertical-align:middle;
   }
   table.tabla-usuarios tr:last-child td{ border-bottom:0; }
-  .badge-rol{
-    font-size:11px; font-weight:700; text-transform:uppercase; padding:2px 8px;
-    border-radius:99px; letter-spacing:.3px;
-  }
-  .badge-rol.admin{ background:#FDECD8; color:#A2530B; }
-  .badge-rol.operador{ background:#EEF0F3; color:var(--ink-soft); }
-  .badge-rol.lectura{ background:var(--moderado-bg); color:var(--moderado); }
   .badge-estado{
     font-size:11.5px; font-weight:700; display:inline-flex; align-items:center; gap:5px;
   }
@@ -578,10 +571,6 @@
   }
   .usr-ico.editar{ color:var(--moderado); }
   .usr-ico.editar:hover{ background:var(--moderado-bg); border-color:#BBD3FA; }
-  .usr-ico.desactivar{ color:#B45309; }
-  .usr-ico.desactivar:hover{ background:#FEF3C7; border-color:#FCD34D; }
-  .usr-ico.activar{ color:var(--ok); }
-  .usr-ico.activar:hover{ background:var(--ok-bg); border-color:#A8D5B5; }
   .usr-ico.borrar{ color:var(--grave); }
   .usr-ico.borrar:hover{ background:var(--grave-bg); border-color:#F5B7A9; }
 
@@ -2195,7 +2184,7 @@ body:not(.perm-config_tiendas) #tablaSupervisoresBody .usr-ico{
    dar de alta, modificar ni dar de baja. La ficha se abre en "solo ver"
    (js/emails.js) y el resto de botones avisan al pulsar. */
 body:not(.perm-config_emails) #btnNuevaAgencia,
-body:not(.perm-config_emails) #lstMenu [data-ag-permiso]{
+#lstMenu button.sin-permiso{
   opacity:.5;
 }
 
@@ -2245,68 +2234,6 @@ body.rol-lectura #formNuevaTienda input,
 body.rol-lectura #formNuevaTienda select,
 body.rol-lectura input[type="file"]{
   pointer-events:none !important; opacity:.7;
-}
-
-/* ========== Modal de usuario con panel de permisos ========== */
-.usuario-modal-box{
-  max-width:1560px; padding:0;
-  display:flex; flex-direction:column;
-  max-height:calc(100vh - 40px); max-height:calc(100dvh - 40px);
-  overflow:hidden;
-}
-.usuario-modal-box .tienda-modal-head{ padding:20px 28px 16px; }
-.usuario-modal-cuerpo{ flex:1 1 auto; min-height:0; overflow-y:auto; padding:22px 32px 26px; }
-.usuario-modal-grid{
-  display:grid; grid-template-columns:250px 1fr; gap:36px; align-items:start;
-}
-.usuario-modal-campos{ display:flex; flex-direction:column; gap:16px; }
-
-.permisos-panel{ min-width:0; }
-.permisos-cabecera{ margin-bottom:12px; }
-.permisos-cabecera b{ font-size:14px; }
-.permisos-cabecera span{ display:block; font-size:12px; color:var(--ink-soft); margin-top:2px; }
-.permisos-columnas{
-  display:grid; grid-template-columns:repeat(4, 1fr); gap:20px;
-}
-@media (max-width: 1400px){
-  .permisos-columnas{ grid-template-columns:repeat(2, 1fr); }
-}
-.permisos-col{
-  background:var(--panel-muted); border:1px solid var(--border); border-radius:var(--radius);
-  padding:14px 18px;
-}
-.permisos-col h4{
-  margin:0 0 8px; font-size:11px; font-weight:800; text-transform:uppercase;
-  letter-spacing:.4px; color:var(--ink-soft);
-}
-.permiso-item{
-  display:flex; align-items:flex-start; gap:10px; padding:10px 0;
-  border-top:1px solid var(--border); cursor:pointer;
-}
-.permiso-item:first-of-type{ border-top:0; }
-.permiso-item input{ margin-top:3px; width:15px; height:15px; flex:0 0 auto; cursor:pointer; accent-color:var(--accent); }
-.permiso-item b{ display:block; font-size:12.5px; }
-.permiso-item small{ display:block; font-size:11px; color:var(--ink-soft); line-height:1.4; margin-top:1px; }
-/* Icono delante del nombre de cada permiso */
-.permiso-item b:has(.perm-ico){ display:flex; align-items:center; gap:6px; }
-.perm-ico{ font-style:normal; font-size:14px; width:20px; text-align:center; flex:0 0 auto; }
-.permiso-item b:has(.perm-ico) + small{ padding-left:26px; }
-/* "Usuario externo": va en la columna de datos (visible para cualquier rol) */
-.permiso-item.permiso-incluido,
-.permiso-item.permiso-incluido input{ cursor:not-allowed; }
-.permiso-item.permiso-incluido small::after{
-  content:'Incluido en «Tiendas»'; display:block; margin-top:2px;
-  font-weight:700; color:var(--accent);
-}
-.permiso-item.permiso-externo{
-  border:1px solid var(--border); border-radius:var(--radius);
-  padding:10px 12px; background:var(--panel-muted);
-}
-.permiso-item.permiso-externo:has(input:checked){ border-color:#FFD2AE; background:#FFF6EE; }
-
-@media (max-width: 780px){
-  .usuario-modal-grid{ grid-template-columns:1fr; }
-  .permisos-columnas{ grid-template-columns:1fr; }
 }
 
 /* ========== Inicio: "Pendiente de atención" ========== */
@@ -2433,21 +2360,6 @@ body.rol-lectura input[type="file"]{
    tabla. Se reduce solo mientras esta vista está activa. */
 main:has(#view-analisis-reportes-mensuales.active){ padding-bottom:14px; }
 
-/* Usuarios: igual que Reportes mensuales, la vista ocupa justo el alto
-   disponible; el título y la cabecera de la tabla quedan fijos y solo se
-   desplaza la lista. Filas más compactas para que quepan más usuarios. */
-#view-config-usuarios.active{
-  display:flex; flex-direction:column;
-  height:100%;
-  min-height:0;
-}
-#view-config-usuarios .page-head{ flex:0 0 auto; }
-main:has(#view-config-usuarios.active){ padding-bottom:14px; }
-#view-config-usuarios .usuarios-lista{ flex:0 1 auto; min-height:0; overflow:auto; }
-#view-config-usuarios table.tabla-usuarios thead th{ position:sticky; top:0; z-index:2; padding:9px 14px; box-shadow:inset 0 -1px 0 var(--border); }
-#view-config-usuarios table.tabla-usuarios td{ padding:6px 14px; }
-#view-config-usuarios .usr-ico{ width:28px; height:28px; }
-#view-config-usuarios .usr-ico svg{ width:15px; height:15px; }
 /* Registro de auditoría: como el Panel siniestros. El título y los filtros
    quedan fijos, solo se desplaza la tabla (con su cabecera de columnas
    fija) y debajo va la paginación (30 por página). */
@@ -4050,10 +3962,11 @@ table.fe-tabla tr.fe-sel td{ background:#FFF8F1; }
 /* =====================================================================
    LISTAS (mismo estilo que Gestor de Flota): filtros a la vista, pestañas,
    barra oscura con el "+", tabla y menú de fila. Las usa Gestión →
-   Agencias (js/emails.js, facturacion-config.js y cc-config.js).
+   Agencias (js/emails.js, facturacion-config.js y cc-config.js) y
+   Usuarios (js/usuarios.js). Menú de fila en js/listas.js.
    ===================================================================== */
-#view-config-emails.active{ height:100%; min-height:0; }
-main:has(#view-config-emails.active){ padding-top:14px; padding-bottom:14px; }
+#view-config-emails.active, #view-config-usuarios.active{ height:100%; min-height:0; }
+main:has(#view-config-emails.active), main:has(#view-config-usuarios.active){ padding-top:14px; padding-bottom:14px; }
 .lst{ display:flex; flex-direction:column; gap:12px; height:100%; min-height:0; }
 .lst [hidden]{ display:none !important; }
 
@@ -4178,8 +4091,44 @@ main:has(#view-config-emails.active){ padding-top:14px; padding-bottom:14px; }
 .fch-anadir .lst-btn{ height:42px; padding:0 18px; }
 .fch-error{ background:#fef3f2; border:1px solid #f1b4b4; color:#b42318; border-radius:9px; padding:10px 14px; font-size:13.5px; font-weight:600; }
 
+/* Ficha de usuario: datos a la izquierda y permisos por grupos a la derecha */
+.fch.usu{ max-width:1500px; }
+.fch.usu > .fch-error{ margin:14px 18px 0; }
+.usu-cuerpo{ display:flex; flex:1 1 auto; min-height:0; }
+.usu-izq{ width:270px; flex:none; padding:18px; display:flex; flex-direction:column; gap:15px; border-right:1px solid #d3d8e0; overflow-y:auto; }
+.usu-der{ flex:1; min-width:0; padding:14px 18px; background:#f8f9fb; overflow-y:auto; }
+.usu-ops{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+.usu-ops button{ padding:9px 2px; border:1px solid #c9cfd9; border-radius:8px; background:#fff; color:#34445c; font:600 12.5px var(--font-ui); cursor:pointer; }
+.usu-ops button:hover:not(:disabled){ border-color:#1a1a2e; }
+.usu-ops button.activo{ background:#1a1a2e; border-color:#1a1a2e; color:#fff; }
+.usu-ops button:disabled{ cursor:not-allowed; }
+.usu-cab{ display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+.usu-cab > div{ flex:1; }
+.usu-cab b{ font-size:16px; margin-right:10px; }
+.usu-cab span{ font-size:13px; color:#4a5366; }
+.usu-cab select{ height:34px; max-width:260px; padding:0 10px; border:1px solid #c3c9d4; border-radius:8px; background:#fff; color:#1a1a2e; font:600 13px var(--font-ui); }
+.usu-grupos{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; align-items:start; }
+.usu-grupo{ display:flex; flex-direction:column; gap:9px; padding:10px 12px; background:#fff; border:1px solid #d3d8e0; border-radius:9px; }
+.usu-grupo h3{ display:flex; justify-content:space-between; gap:8px; margin:0; padding-bottom:7px; border-bottom:1px solid #e3e6eb; font-size:12px; font-weight:800; letter-spacing:.5px; text-transform:uppercase; }
+.usu-grupo h3 button{ padding:0; border:0; background:none; font:700 12px var(--font-ui); color:#b42318; cursor:pointer; }
+.usu-grupo h3 button:hover{ text-decoration:underline; }
+.usu-check{ display:flex; align-items:flex-start; gap:9px; cursor:pointer; }
+.usu-check input{ width:16px; height:16px; flex:none; margin:1px 0 0; accent-color:#e84545; cursor:pointer; }
+.usu-check b{ display:block; font-size:13px; line-height:1.25; }
+.usu-check small{ display:block; font-size:11.5px; line-height:1.35; color:#5b6577; }
+.usu-check:has(input:disabled), .usu-check input:disabled, .usu-check.permiso-incluido, .usu-check.permiso-incluido input{ cursor:not-allowed; }
+.usu-check.permiso-incluido small::after{ content:'Incluido en «Tiendas»'; display:block; margin-top:2px; font-weight:700; color:#b45309; }
+.usu-nota{ padding:26px 18px; background:#fff; border:1px solid #d3d8e0; border-radius:10px; text-align:center; font-size:14px; font-weight:600; color:#4a5366; }
+.fch [hidden]{ display:none !important; }
+@media (max-width:1300px){ .usu-grupos{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:600px){ .usu-grupos{ grid-template-columns:1fr; } }
+
 @media (max-width:768px){
-  #view-config-emails.active, .lst{ height:auto; }
+  #view-config-emails.active, #view-config-usuarios.active, .lst{ height:auto; }
+  .usu-cuerpo{ flex-direction:column; overflow-y:auto; }
+  .usu-izq{ width:auto; border-right:0; border-bottom:1px solid #d3d8e0; overflow:visible; }
+  .usu-der{ overflow:visible; }
+  .usu-cab{ flex-wrap:wrap; }
   .lst-filtros label{ flex:1 1 140px; min-width:0; }
   .lst-filtros input, .lst-filtros select{ width:100%; min-width:0; max-width:none; height:42px; font-size:16px; }
   .lst-filtros .lst-hueco{ display:none; }

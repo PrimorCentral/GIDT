@@ -1229,33 +1229,30 @@
 
     <!-- ============ CONFIGURACIÓN: USUARIOS ============ -->
     <section class="view" id="view-config-usuarios">
-      <div class="page-head">
-        <div>
-          <h1>👤 Usuarios</h1>
-          <p>Alta y gestión de accesos al sistema.</p>
+      <div class="lst">
+        <div class="lst-filtros" id="usFiltros">
+          <label>Usuario<input type="text" id="usFiltroTexto" placeholder="Nombre o número" autocomplete="off"></label>
+          <label>Rol<select id="usFiltroRol"><option value="">Todos</option><option value="admin">Administradores</option><option value="operador">Operadores</option><option value="lectura">Lectura</option></select></label>
+          <label>Permiso<select id="usFiltroPermiso"><option value="">Cualquiera</option></select></label>
+          <label>Estado<select id="usFiltroEstado"><option value="">Todos</option><option value="activos">Activos</option><option value="desactivados">Desactivados</option></select></label>
+          <span class="lst-hueco"></span>
+          <button type="button" class="lst-redondo limpiar lst-libre" id="btnUsLimpiar" title="Limpiar los filtros" aria-label="Limpiar los filtros"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h13l-5 6v6l-3 2v-8z"/><path d="M16 14l5 5M21 14l-5 5"/></svg></button>
+          <button type="button" class="lst-redondo buscar lst-libre" id="btnUsBuscar" title="Buscar" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
         </div>
-        <div style="display:flex; gap:10px;">
-          <button class="ps-btn-icon btn-recargar" id="btnRecargarUsuarios" title="Recargar"><span class="ps-refresh-icon">🔄</span></button>
-          <button class="btn primary" id="btnNuevoUsuario">➕ Nuevo usuario</button>
-        </div>
-      </div>
 
-      <div class="card usuarios-lista">
-        <table class="tabla-usuarios">
-          <thead>
-            <tr>
-              <th>Nombre</th>
-              <th>Usuario</th>
-              <th>Rol</th>
-              <th>Última conexión</th>
-              <th>Estado</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody id="tablaUsuariosBody">
-            <tr><td colspan="6" style="text-align:center; padding:30px; color:var(--ink-soft);">Cargando usuarios…</td></tr>
-          </tbody>
-        </table>
+        <div class="lst-tabs" id="usPestanas" role="tablist"></div>
+
+        <div class="lst-caja">
+          <div class="lst-barra">
+            <button type="button" class="lst-mas" id="btnNuevoUsuario" title="Nuevo usuario" aria-label="Nuevo usuario">+</button>
+            <h2>Usuarios</h2>
+            <span class="lst-hueco"></span>
+            <button type="button" class="lst-acc btn-recargar" id="btnRecargarUsuarios">Recargar</button>
+            <input type="search" class="lst-q" id="usBuscador" placeholder="Buscar en la lista…" aria-label="Buscar en la lista" autocomplete="off">
+            <span class="lst-total" id="usTotal" role="status"></span>
+          </div>
+          <div class="lst-tabla" id="listaUsuarios"></div>
+        </div>
       </div>
     </section>
 
@@ -2615,149 +2612,81 @@
   </div>
 </div>
 
-<!-- Modal: editar usuario -->
-<div class="modal-overlay" id="editarUsuarioModalOverlay">
-  <div class="modal-box ps-modal-box usuario-modal-box" role="dialog" aria-modal="true">
-    <!-- Barra de título con los botones (mismo estilo que Detalle del siniestro / Editar tienda) -->
-    <div class="tienda-modal-head">
-      <div>
-        <h3 class="modal-title">✏️ Editar usuario</h3>
-        <p class="tienda-modal-sub" id="euSub"></p>
+<!-- Ficha de usuario: alta y modificación (Gestión → Usuarios) — js/usuarios.js -->
+<div class="modal-overlay fch-overlay" id="usuarioFichaOverlay">
+  <div class="fch usu" role="dialog" aria-modal="true" aria-labelledby="euTitulo">
+    <div class="fch-head">
+      <div class="fch-ini" id="euIniciales" aria-hidden="true"></div>
+      <div class="fch-tit">
+        <div class="fch-sup" id="euSup"></div>
+        <h2 id="euTitulo"></h2>
       </div>
-      <div class="tienda-modal-head-acciones">
-        <button type="button" class="btn btn-apilado" id="btnCerrarEditarUsuario"><span class="btn-apilado-ico" aria-hidden="true">✖️</span><span class="btn-apilado-txt">Cerrar</span></button>
-        <button type="button" class="btn primary btn-apilado sin-cambios" id="btnGuardarEditarUsuario" disabled><span class="btn-apilado-ico" aria-hidden="true">💾</span><span class="btn-apilado-txt">Guardar</span></button>
+      <div class="fch-acciones">
+        <button type="button" class="fch-btn baja" id="btnBorrarUsuario" title="Borrar el usuario" aria-label="Borrar el usuario"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></svg></button>
+        <button type="button" class="fch-btn guardar" id="btnGuardarUsuario" title="Guardar" aria-label="Guardar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+        <button type="button" class="fch-btn lst-libre" id="btnCerrarUsuario" title="Cerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
     </div>
-    <div class="usuario-modal-cuerpo">
-
-    <div class="usuario-modal-grid">
-      <div class="usuario-modal-campos">
+    <div class="fch-error" id="euError" role="alert" hidden></div>
+    <div class="usu-cuerpo">
+      <div class="usu-izq">
+        <label class="fch-campo"><span>Nombre completo</span><input type="text" id="euNombre" autocomplete="off"></label>
+        <label class="fch-campo"><span>Usuario</span><input type="text" id="euUsuario" inputmode="numeric" autocomplete="off" data-lpignore="true" data-1p-ignore></label>
+        <!-- Campo de TEXTO que se ve con puntos (por CSS): así el navegador no ofrece guardarlo. -->
+        <label class="fch-campo" id="euPinCampo"><span id="euPinTitulo">Nuevo PIN</span><input type="text" id="euPin" class="campo-oculto" inputmode="numeric" maxlength="10" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other"></label>
         <div>
-          <label class="form-label">Nombre completo</label>
-          <input type="text" id="euNombre" class="form-input">
-        </div>
-        <div>
-          <label class="form-label">Usuario</label>
-          <input type="text" id="euUsuario" class="form-input" inputmode="numeric">
-        </div>
-        <div>
-          <label class="form-label">Nuevo PIN</label>
-          <input type="password" id="euPin" class="form-input" placeholder="Dejar en blanco para no cambiarlo" maxlength="10">
-        </div>
-        <div>
-          <label class="form-label">Rol</label>
-          <div class="toggle-seg" id="euRolToggle">
-            <button type="button" class="toggle-seg-btn" data-rol="admin">Admin</button>
-            <button type="button" class="toggle-seg-btn" data-rol="operador">Operador</button>
-            <button type="button" class="toggle-seg-btn" data-rol="lectura">Lectura</button>
+          <div class="fch-lbl">Rol</div>
+          <div class="usu-ops" id="euRolToggle">
+            <button type="button" data-rol="admin">Admin</button>
+            <button type="button" data-rol="operador">Operador</button>
+            <button type="button" data-rol="lectura">Lectura</button>
           </div>
           <input type="hidden" id="euRol" value="operador">
         </div>
-        <label class="ps-filtro-check" style="margin-top:4px;">
-          <input type="checkbox" id="euActivo"> Activo
-        </label>
+        <label class="usu-check" id="euActivoFila"><input type="checkbox" id="euActivo"><span><b>Activo</b><small id="euActivoAyuda"></small></span></label>
       </div>
-
-      <div class="permisos-panel" id="euPermisosPanel">
-        <div class="permisos-cabecera">
-          <b>Permisos</b>
-          <span>Marca lo que este operario puede hacer. Lo que no esté marcado no lo verá ni podrá usarlo.</span>
-        </div>
-        <div class="permisos-columnas">
-          <div class="permisos-col">
-            <h4>Gestión general</h4>
-            <label class="permiso-item">
-              <input type="checkbox" id="euPerm_informe_dia">
-              <span><b><i class="perm-ico">📋</i>Informe del día</b><small>Marcar y editar incidencias por tienda, y generar el informe diario.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="euPerm_enviar_informe">
-              <span><b><i class="perm-ico">📤</i>Enviar informe a agencias</b><small>Enviar el informe de incidencias del día a las agencias.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="euPerm_editar_informes_pasados">
-              <span><b><i class="perm-ico">✏️</i>Editar informes pasados</b><small>Corregir o completar incidencias de días anteriores desde el Historial.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="euPerm_panel_siniestros">
-              <span><b><i class="perm-ico">📦</i>Panel siniestros</b><small>Crear y modificar siniestros y enviar el correo del siniestro a la agencia.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="euPerm_siniestros_dia">
-              <span><b><i class="perm-ico">🚚</i>Enviar siniestros</b><small>Enviar siniestros a las agencias desde siniestros del dia.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="euPerm_enviar_facturacion">
-              <span><b><i class="perm-ico">🧾</i>Enviar a Facturación</b><small>Adjuntar el albarán y enviarlo al equipo de Facturación.</small></span>
-            </label>
+      <div class="usu-der">
+        <div class="usu-nota" id="euPermisosNota" hidden></div>
+        <div id="euPermisosPanel">
+          <div class="usu-cab">
+            <div><b id="euPermisosTitulo">Permisos</b><span>Lo que no esté marcado no lo verá ni podrá usarlo.</span></div>
+            <select id="euCopiar" aria-label="Copiar los permisos de otro usuario"></select>
           </div>
-          <div class="permisos-col">
-            <h4>Gestión</h4>
-            <label class="permiso-item">
-              <input type="checkbox" id="euPerm_config_tiendas">
-              <span><b><i class="perm-ico">🏬</i>Tiendas</b><small>Dar de alta tiendas y supervisores, y editar sus datos.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="euPerm_config_pruebas">
-              <span><b><i class="perm-ico">🧪</i>Configurar pruebas</b><small>Configurar entregas de prueba de una tienda, sin poder tocar el resto de su ficha.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="euPerm_config_limites">
-              <span><b><i class="perm-ico">⭐</i>Configurar límite palets y límites especiales</b><small>Cambiar el límite de palets y los límites especiales por fechas de una tienda, sin poder tocar el resto de su ficha.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="euPerm_config_emails">
-              <span><b><i class="perm-ico">✉️</i>Agencias</b><small>Dar de alta y de baja agencias, y editar su nombre comercial, grupo de envío y destinatarios.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="euPerm_config_facturacion">
-              <span><b><i class="perm-ico">💶</i>Destinatarios de Facturación</b><small>Añadir o quitar a quién se envía el correo de Facturación.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="euPerm_config_cc_transporte">
-              <span><b><i class="perm-ico">📧</i>Destinatarios para CC</b><small>Añadir o quitar las direcciones que van en copia (CC) en todos los correos.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="euPerm_config_gravedad_motivos">
-              <span><b><i class="perm-ico">⚖️</i>Tipos incidencias</b><small>Cambiar la clasificación (Leve/Moderado/Grave) y el orden de los motivos, crear motivos nuevos y cambiar sus colores.</small></span>
-            </label>
-          </div>
-          <div class="permisos-col">
-            <h4>Administración</h4>
-            <label class="permiso-item">
-              <input type="checkbox" id="euPerm_gestion_usuarios">
-              <span><b><i class="perm-ico">👤</i>Gestión de usuarios</b><small>Crear, editar, desactivar y borrar otros usuarios.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="euPerm_borrar">
-              <span><b><i class="perm-ico">🗑️</i>Borrar registros</b><small>Eliminar siniestros y otros registros de forma definitiva.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="euPerm_enviar_reporte_mensual">
-              <span><b><i class="perm-ico">🗓️</i>Enviar resumen mensual a agencias</b><small>Enviar por correo el PDF de "Reportes mensuales" a cada agencia.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="euPerm_ver_auditoria">
-              <span><b><i class="perm-ico">🕵️</i>Registro de auditoría</b><small>Ver el historial de acciones realizadas por los usuarios en la app.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="euPerm_ver_log_cambios_informes">
-              <span><b><i class="perm-ico">📝</i>Log de cambios de informes enviados</b><small>Ver qué se ha modificado en un informe después de enviarlo a las agencias.</small></span>
-            </label>
-          </div>
-          <div class="permisos-col">
-            <h4>Organización</h4>
-            <label class="permiso-item">
-              <input type="checkbox" id="euPerm_org_festivos">
-              <span><b><i class="perm-ico">🎉</i>Festivos</b><small>Dar de alta, editar y borrar festivos, y marcar la apertura de las tiendas en cada festivo.</small></span>
-            </label>
+          <div class="usu-grupos">
+          <section class="usu-grupo">
+            <h3>Gestión general<button type="button" data-todo></button></h3>
+            <label class="usu-check"><input type="checkbox" id="euPerm_informe_dia"><span><b>Informe del día</b><small>Marcar y editar incidencias por tienda, y generar el informe diario.</small></span></label>
+            <label class="usu-check"><input type="checkbox" id="euPerm_enviar_informe"><span><b>Enviar informe a agencias</b><small>Enviar el informe de incidencias del día a las agencias.</small></span></label>
+            <label class="usu-check"><input type="checkbox" id="euPerm_editar_informes_pasados"><span><b>Editar informes pasados</b><small>Corregir o completar incidencias de días anteriores desde el Historial.</small></span></label>
+            <label class="usu-check"><input type="checkbox" id="euPerm_panel_siniestros"><span><b>Panel siniestros</b><small>Crear y modificar siniestros y enviar el correo del siniestro a la agencia.</small></span></label>
+            <label class="usu-check"><input type="checkbox" id="euPerm_siniestros_dia"><span><b>Enviar siniestros</b><small>Enviar siniestros a las agencias desde siniestros del dia.</small></span></label>
+            <label class="usu-check"><input type="checkbox" id="euPerm_enviar_facturacion"><span><b>Enviar a Facturación</b><small>Adjuntar el albarán y enviarlo al equipo de Facturación.</small></span></label>
+          </section>
+          <section class="usu-grupo">
+            <h3>Gestión<button type="button" data-todo></button></h3>
+            <label class="usu-check"><input type="checkbox" id="euPerm_config_tiendas"><span><b>Tiendas</b><small>Dar de alta tiendas y supervisores, y editar sus datos.</small></span></label>
+            <label class="usu-check"><input type="checkbox" id="euPerm_config_pruebas"><span><b>Configurar pruebas</b><small>Configurar entregas de prueba de una tienda, sin poder tocar el resto de su ficha.</small></span></label>
+            <label class="usu-check"><input type="checkbox" id="euPerm_config_limites"><span><b>Configurar límite palets y límites especiales</b><small>Cambiar el límite de palets y los límites especiales por fechas de una tienda, sin poder tocar el resto de su ficha.</small></span></label>
+            <label class="usu-check"><input type="checkbox" id="euPerm_config_emails"><span><b>Agencias</b><small>Dar de alta y de baja agencias, y editar su nombre comercial, grupo de envío y destinatarios.</small></span></label>
+            <label class="usu-check"><input type="checkbox" id="euPerm_config_facturacion"><span><b>Destinatarios de Facturación</b><small>Añadir o quitar a quién se envía el correo de Facturación.</small></span></label>
+            <label class="usu-check"><input type="checkbox" id="euPerm_config_cc_transporte"><span><b>Destinatarios para CC</b><small>Añadir o quitar las direcciones que van en copia (CC) en todos los correos.</small></span></label>
+            <label class="usu-check"><input type="checkbox" id="euPerm_config_gravedad_motivos"><span><b>Tipos incidencias</b><small>Cambiar la clasificación (Leve/Moderado/Grave) y el orden de los motivos, crear motivos nuevos y cambiar sus colores.</small></span></label>
+          </section>
+          <section class="usu-grupo">
+            <h3>Administración<button type="button" data-todo></button></h3>
+            <label class="usu-check"><input type="checkbox" id="euPerm_gestion_usuarios"><span><b>Gestión de usuarios</b><small>Crear, editar, desactivar y borrar otros usuarios.</small></span></label>
+            <label class="usu-check"><input type="checkbox" id="euPerm_borrar"><span><b>Borrar registros</b><small>Eliminar siniestros y otros registros de forma definitiva.</small></span></label>
+            <label class="usu-check"><input type="checkbox" id="euPerm_enviar_reporte_mensual"><span><b>Enviar resumen mensual a agencias</b><small>Enviar por correo el PDF de "Reportes mensuales" a cada agencia.</small></span></label>
+            <label class="usu-check"><input type="checkbox" id="euPerm_ver_auditoria"><span><b>Registro de auditoría</b><small>Ver el historial de acciones realizadas por los usuarios en la app.</small></span></label>
+            <label class="usu-check"><input type="checkbox" id="euPerm_ver_log_cambios_informes"><span><b>Log de cambios de informes enviados</b><small>Ver qué se ha modificado en un informe después de enviarlo a las agencias.</small></span></label>
+          </section>
+          <section class="usu-grupo">
+            <h3>Organización<button type="button" data-todo></button></h3>
+            <label class="usu-check"><input type="checkbox" id="euPerm_org_festivos"><span><b>Festivos</b><small>Dar de alta, editar y borrar festivos, y marcar la apertura de las tiendas en cada festivo.</small></span></label>
+          </section>
           </div>
         </div>
       </div>
-    </div>
-
-    <p class="err" id="euError" style="display:none; color:var(--grave); font-size:12.5px; margin:12px 0 0;"></p>
     </div>
   </div>
 </div>
@@ -2860,150 +2789,6 @@
   </div>
 </div>
 
-<!-- Modal: nuevo usuario -->
-<div class="modal-overlay" id="nuevoUsuarioModalOverlay">
-  <div class="modal-box ps-modal-box usuario-modal-box" role="dialog" aria-modal="true">
-    <!-- Barra de título con los botones (mismo estilo que Detalle del siniestro / Editar tienda) -->
-    <div class="tienda-modal-head">
-      <div>
-        <h3 class="modal-title">➕ Nuevo usuario</h3>
-        <p class="tienda-modal-sub" id="nuSub"></p>
-      </div>
-      <div class="tienda-modal-head-acciones">
-        <button type="button" class="btn btn-apilado" id="btnCerrarNuevoUsuario"><span class="btn-apilado-ico" aria-hidden="true">✖️</span><span class="btn-apilado-txt">Cerrar</span></button>
-        <button type="button" class="btn primary btn-apilado sin-cambios" id="btnGuardarUsuario" disabled><span class="btn-apilado-ico" aria-hidden="true">💾</span><span class="btn-apilado-txt">Guardar</span></button>
-      </div>
-    </div>
-    <div class="usuario-modal-cuerpo">
-
-    <div class="usuario-modal-grid">
-      <div class="usuario-modal-campos">
-        <div>
-          <label class="form-label">Nombre completo</label>
-          <input type="text" id="nuNombre" class="form-input" placeholder="Nombre y apellidos">
-        </div>
-        <div>
-          <label class="form-label">Usuario (para entrar en la app)</label>
-          <input type="text" id="nuUsuario" class="form-input" placeholder="Usuario" inputmode="numeric">
-        </div>
-        <div>
-          <label class="form-label">PIN</label>
-          <input type="password" id="nuPin" class="form-input" placeholder="••••" maxlength="10">
-        </div>
-        <div>
-          <label class="form-label">Rol</label>
-          <div class="toggle-seg" id="nuRolToggle">
-            <button type="button" class="toggle-seg-btn" data-rol="admin">Admin</button>
-            <button type="button" class="toggle-seg-btn" data-rol="operador">Operador</button>
-            <button type="button" class="toggle-seg-btn" data-rol="lectura">Lectura</button>
-          </div>
-          <input type="hidden" id="nuRol" value="operador">
-        </div>
-      </div>
-
-      <div class="permisos-panel" id="nuPermisosPanel">
-        <div class="permisos-cabecera">
-          <b>Permisos</b>
-          <span>Marca lo que este operador puede hacer. Lo que no esté marcado no lo verá ni podrá usarlo.</span>
-        </div>
-        <div class="permisos-columnas">
-          <div class="permisos-col">
-            <h4>Gestión general</h4>
-            <label class="permiso-item">
-              <input type="checkbox" id="nuPerm_informe_dia">
-              <span><b><i class="perm-ico">📋</i>Informe del día</b><small>Marcar y editar incidencias por tienda, y generar el informe diario.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="nuPerm_enviar_informe">
-              <span><b><i class="perm-ico">📤</i>Enviar informe a agencias</b><small>Enviar el informe de incidencias del día a cada agencia.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="nuPerm_editar_informes_pasados">
-              <span><b><i class="perm-ico">✏️</i>Editar informes pasados</b><small>Corregir o completar incidencias de días anteriores desde el Historial, sin enviar nada a agencias.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="nuPerm_panel_siniestros">
-              <span><b><i class="perm-ico">📦</i>Panel siniestros</b><small>Crear, completar y editar siniestros: nº albarán, factura, valor, cobro y recogida.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="nuPerm_siniestros_dia">
-              <span><b><i class="perm-ico">🚚</i>Siniestros del día</b><small>Marcar siniestros como enviados o anularlos, y adjuntar fotos.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="nuPerm_enviar_facturacion">
-              <span><b><i class="perm-ico">🧾</i>Enviar a Facturación</b><small>Adjuntar el albarán y enviarlo al equipo de Facturación.</small></span>
-            </label>
-          </div>
-          <div class="permisos-col">
-            <h4>Gestión</h4>
-            <label class="permiso-item">
-              <input type="checkbox" id="nuPerm_config_tiendas">
-              <span><b><i class="perm-ico">🏬</i>Tiendas</b><small>Dar de alta tiendas y supervisores, y editar sus datos.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="nuPerm_config_pruebas">
-              <span><b><i class="perm-ico">🧪</i>Configurar pruebas</b><small>Configurar entregas de prueba de una tienda, sin poder tocar el resto de su ficha.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="nuPerm_config_limites">
-              <span><b><i class="perm-ico">⭐</i>Configurar límite palets y límites especiales</b><small>Cambiar el límite de palets y los límites especiales por fechas de una tienda, sin poder tocar el resto de su ficha.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="nuPerm_config_emails">
-              <span><b><i class="perm-ico">✉️</i>Agencias</b><small>Dar de alta y de baja agencias, y editar su nombre comercial, grupo de envío y destinatarios.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="nuPerm_config_facturacion">
-              <span><b><i class="perm-ico">💶</i>Destinatarios de Facturación</b><small>Añadir o quitar a quién se envía el correo de Facturación.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="nuPerm_config_cc_transporte">
-              <span><b><i class="perm-ico">📧</i>CC Transporte</b><small>Añadir o quitar las direcciones que van en copia (CC) en todos los correos.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="nuPerm_config_gravedad_motivos">
-              <span><b><i class="perm-ico">⚖️</i>Tipos incidencias</b><small>Cambiar la clasificación (Leve/Moderado/Grave) y el orden de los motivos, crear motivos nuevos y cambiar sus colores.</small></span>
-            </label>
-          </div>
-          <div class="permisos-col">
-            <h4>Administración</h4>
-            <label class="permiso-item">
-              <input type="checkbox" id="nuPerm_gestion_usuarios">
-              <span><b><i class="perm-ico">👤</i>Gestión de usuarios</b><small>Crear, editar, desactivar y borrar otros usuarios.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="nuPerm_borrar">
-              <span><b><i class="perm-ico">🗑️</i>Borrar registros</b><small>Eliminar siniestros y otros registros de forma definitiva.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="nuPerm_enviar_reporte_mensual">
-              <span><b><i class="perm-ico">🗓️</i>Enviar resumen mensual a agencias</b><small>Enviar por correo el PDF de "Reportes mensuales" a cada agencia.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="nuPerm_ver_auditoria">
-              <span><b><i class="perm-ico">🕵️</i>Registro de auditoría</b><small>Ver el historial de acciones realizadas por los usuarios en la app.</small></span>
-            </label>
-            <label class="permiso-item">
-              <input type="checkbox" id="nuPerm_ver_log_cambios_informes">
-              <span><b><i class="perm-ico">📝</i>Log de cambios de informes enviados</b><small>Ver qué se ha modificado en un informe después de enviarlo a las agencias.</small></span>
-            </label>
-          </div>
-          <div class="permisos-col">
-            <h4>Organización</h4>
-            <label class="permiso-item">
-              <input type="checkbox" id="nuPerm_org_festivos">
-              <span><b><i class="perm-ico">🎉</i>Festivos</b><small>Dar de alta, editar y borrar festivos, y marcar la apertura de las tiendas en cada festivo.</small></span>
-            </label>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <p class="err" id="nuError" style="display:none; color:var(--grave); font-size:12.5px; margin:12px 0 0;"></p>
-    </div>
-  </div>
-</div>
-
 <!-- Ficha de agencia: alta y modificación (Gestión → Agencias) — js/emails.js -->
 <div class="modal-overlay fch-overlay" id="agFichaOverlay">
   <div class="fch" role="dialog" aria-modal="true" aria-labelledby="agFichaTitulo">
@@ -3043,7 +2828,7 @@
   </div>
 </div>
 
-<!-- Menú de la fila en las listas (Gestión → Agencias) -->
+<!-- Menú de la fila en las listas de Gestión (js/listas.js) -->
 <div id="lstMenu" role="menu"></div>
 
 <!-- Modal: nuevo / editar supervisor (Gestión → Supervisores) — js/supervisores.js -->
@@ -3364,6 +3149,7 @@
 <script src="js/changelog.js"></script>
 <script src="js/acerca-de.js"></script>
 <script src="js/navegacion.js"></script>
+<script src="js/listas.js"></script>
 <script src="js/usuarios.js"></script>
 <script src="js/auditoria.js"></script>
 <script src="js/informes-cambios-log.js"></script>

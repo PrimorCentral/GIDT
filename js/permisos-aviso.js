@@ -69,9 +69,10 @@ const BOTONES_CON_PERMISO = [
   ['#btnAnadirFestivosBuscados', 'org_festivos'],
   ['#feApContenido .fe-seg button', 'org_festivos'],
   ['#btnNuevaAgencia', 'config_emails'],
-  // Dar de baja / Reactivar del menú de fila. La ficha sin permiso se abre
-  // en "solo ver" (js/emails.js), así que no necesita aviso.
-  ['#lstMenu [data-ag-permiso]', 'config_emails'],
+  // Menú de fila de las listas (js/listas.js). Las fichas sin permiso se
+  // abren en "solo ver", así que no necesitan aviso.
+  ['#lstMenu [data-permiso="config_emails"]', 'config_emails'],
+  ['#lstMenu [data-permiso="gestion_usuarios"]', 'gestion_usuarios'],
   ['#listaEmailsFacturacion .email-add-row button', 'config_facturacion'],
   ['#listaEmailsFacturacion [data-quitar-facturacion]', 'config_facturacion'],
   ['#listaEmailsCC .email-add-row button', 'config_cc_transporte'],

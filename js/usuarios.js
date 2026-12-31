@@ -11,16 +11,96 @@
     'ver_log_cambios_informes', 'org_festivos'
   ];
 
-  // Iconos de las acciones de cada fila (Editar / Desactivar-Activar / Borrar).
+  // Iconos de las acciones de cada fila (los usa js/supervisores.js).
   const USR_ICO = {
     editar: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
-    desactivar: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M17 8l5 5M22 8l-5 5"/></svg>',
-    activar: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M16 11l2 2 4-4"/></svg>',
     borrar: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>'
   };
 
+  const usEl = (id) => document.getElementById(id);
+  const NOMBRES_ROL = { admin: 'Administrador', operador: 'Operador', lectura: 'Lectura' };
+
+  // Nadie puede desactivarse ni borrarse a sí mismo (se quedaría fuera).
+  function esMiUsuario(id) {
+    const s = getSesion();
+    return !!s && String(s.id) === String(id);
+  }
+
+  // Permiso real de un usuario de la lista: el administrador los tiene todos,
+  // lectura ninguno, y «Tiendas» lleva incluidos los de pruebas y límites.
+  function usuarioTienePermiso(u, clave) {
+    if (u.rol === 'admin') return true;
+    if (u.rol !== 'operador') return false;
+    const p = u.permisos || {};
+    return !!p[clave] || (PERMISOS_INCLUIDOS_EN_TIENDAS.includes(clave) && !!p.config_tiendas);
+  }
+
+  function textoPermisosUsuario(u) {
+    if (u.rol === 'admin') return 'Todos';
+    if (u.rol !== 'operador') return 'Solo ver';
+    return `${CLAVES_PERMISOS.filter(c => usuarioTienePermiso(u, c)).length} de ${CLAVES_PERMISOS.length}`;
+  }
+
+  // ---------------- Lista (mismo estilo que Agencias) ----------------
+  // Sale cargada al entrar; los filtros se aplican al pulsar Buscar (o
+  // Intro) y el buscador de la barra, al escribir.
+
+  const US_PESTANAS = [
+    { t: 'Usuarios',        rol: '',         estado: '' },
+    { t: 'Administradores', rol: 'admin',    estado: '', n: u => u.rol === 'admin' },
+    { t: 'Operadores',      rol: 'operador', estado: '', n: u => u.rol === 'operador' },
+    { t: 'Lectura',         rol: 'lectura',  estado: '', n: u => u.rol === 'lectura' },
+    { t: 'Desactivados',    rol: '',         estado: 'desactivados', n: u => !u.activo }
+  ];
+
+  function limpiarFiltrosUsuarios() {
+    ['usFiltroTexto', 'usFiltroRol', 'usFiltroPermiso', 'usFiltroEstado', 'usBuscador'].forEach(id => { usEl(id).value = ''; });
+  }
+
+  function pintarListaUsuarios() {
+    cerrarMenuFila();
+    const texto = lstNormalizar(usEl('usFiltroTexto').value);
+    const rol = usEl('usFiltroRol').value, permiso = usEl('usFiltroPermiso').value, estado = usEl('usFiltroEstado').value;
+
+    usEl('usPestanas').innerHTML = US_PESTANAS.map((p, i) => {
+      const n = p.n ? usuariosCache.filter(p.n).length : 0;
+      return `<button type="button" role="tab" class="lst-libre" data-pestana="${i}" aria-selected="${p.rol === rol && p.estado === estado}">${p.t}${n ? `<em>${n}</em>` : ''}</button>`;
+    }).join('');
+
+    const filtrados = usuariosCache.filter(u =>
+      (!rol || u.rol === rol)
+      && (!estado || (estado === 'activos') === !!u.activo)
+      && (!permiso || usuarioTienePermiso(u, permiso))
+      && (!texto || lstNormalizar(`${u.nombre} ${u.usuario}`).includes(texto)));
+    const palabras = lstNormalizar(usEl('usBuscador').value).split(/\s+/).filter(Boolean);
+    const visibles = filtrados.filter(u => {
+      const todo = lstNormalizar(`${u.nombre} ${u.usuario} ${NOMBRES_ROL[u.rol] || u.rol}`);
+      return palabras.every(p => todo.includes(p));
+    });
+
+    usEl('listaUsuarios').innerHTML = `
+      <table>
+        <thead><tr><th class="lst-m"></th><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Permisos</th><th>Última conexión</th><th>Estado</th></tr></thead>
+        <tbody>${visibles.map(u => {
+          const rolTxt = escapeHtml(NOMBRES_ROL[u.rol] || u.rol);
+          return `
+          <tr data-usuario="${u.id}">
+            <td class="lst-m"><button type="button" class="lst-menu lst-libre" aria-label="Menú de ${escapeHtml(u.nombre)}" aria-haspopup="menu" aria-expanded="false"><i></i><i></i><i></i></button></td>
+            <td><button type="button" class="lst-link lst-libre" data-abrir>${escapeHtml(u.nombre)}</button></td>
+            <td>${escapeHtml(u.usuario)}</td>
+            <td>${u.rol === 'admin' ? `<b>${rolTxt}</b>` : rolTxt}</td>
+            <td>${textoPermisosUsuario(u)}</td>
+            <td>${u.ultima_conexion ? formatearFechaHoraCorta(new Date(u.ultima_conexion)) : '—'}</td>
+            <td><span class="lst-p ${u.activo ? 'ok' : ''}">${u.activo ? 'Activo' : 'Desactivado'}</span></td>
+          </tr>`;
+        }).join('') || `<tr><td colspan="7" class="lst-vacio">${filtrados.length ? 'Nada de la lista coincide con lo que has escrito en el buscador.' : 'No hay usuarios con estos filtros.'}</td></tr>`}</tbody>
+      </table>`;
+    usEl('usTotal').innerHTML = visibles.length !== filtrados.length
+      ? `<b>${visibles.length}</b> de ${filtrados.length}`
+      : `Total <b>${filtrados.length}</b>`;
+  }
+
   async function cargarUsuarios() {
-    const tbody = document.getElementById('tablaUsuariosBody');
     mostrarCargandoGlobal();
     try {
       const { data, error } = await sb
@@ -28,50 +108,25 @@
         .select('id, nombre, usuario, rol, activo, ultima_conexion, permisos')
         .order('nombre', { ascending: true });
       if (error) throw error;
-
       usuariosCache = data || [];
-
-      if (!usuariosCache.length) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:30px; color:var(--ink-soft);">No hay usuarios todavía.</td></tr>';
-        return;
-      }
-
-      tbody.innerHTML = usuariosCache.map(u => `
-        <tr>
-          <td><b>${escapeHtml(u.nombre)}</b></td>
-          <td>${escapeHtml(u.usuario)}</td>
-          <td><span class="badge-rol ${u.rol}">${u.rol}</span></td>
-          <td>${u.ultima_conexion ? formatearFechaHoraCorta(new Date(u.ultima_conexion)) : '—'}</td>
-          <td>
-            <span class="badge-estado ${u.activo ? 'activo' : 'inactivo'}">
-              <i></i>${u.activo ? 'Activo' : 'Desactivado'}
-            </span>
-          </td>
-          <td style="text-align:right; white-space:nowrap;">
-            <div class="usr-acciones">
-              <button type="button" class="usr-ico editar" data-editar="${u.id}" title="Editar" aria-label="Editar">${USR_ICO.editar}</button>
-              <button type="button" class="usr-ico ${u.activo ? 'desactivar' : 'activar'}" data-toggle="${u.id}" data-activo="${u.activo}" title="${u.activo ? 'Desactivar' : 'Activar'}" aria-label="${u.activo ? 'Desactivar' : 'Activar'}">${u.activo ? USR_ICO.desactivar : USR_ICO.activar}</button>
-              <button type="button" class="usr-ico borrar" data-borrar="${u.id}" title="Borrar" aria-label="Borrar">${USR_ICO.borrar}</button>
-            </div>
-          </td>
-        </tr>
-      `).join('');
-
-      tbody.querySelectorAll('[data-editar]').forEach(btn => {
-        btn.addEventListener('click', () => abrirModalEditarUsuario(btn.dataset.editar));
-      });
-      tbody.querySelectorAll('[data-borrar]').forEach(btn => {
-        btn.addEventListener('click', () => borrarUsuario(btn.dataset.borrar));
-      });
-      tbody.querySelectorAll('[data-toggle]').forEach(btn => {
-        btn.addEventListener('click', () => toggleUsuario(btn.dataset.toggle, btn.dataset.activo === 'true'));
-      });
+      pintarListaUsuarios();
     } catch (err) {
       console.error('Error cargando usuarios:', err);
-      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:30px; color:var(--grave);">Error al cargar usuarios.</td></tr>';
+      usuariosCache = [];
+      usEl('usTotal').textContent = '';
+      usEl('listaUsuarios').innerHTML = '<div class="empty"><p style="color:var(--grave);">Error al cargar usuarios. Pulsa «Recargar» para volver a intentarlo.</p></div>';
     } finally {
       ocultarCargandoGlobal();
     }
+  }
+
+  function menuUsuario(u) {
+    const yo = esMiUsuario(u.id);
+    return [
+      { txt: 'Abrir la ficha y los permisos', ico: 'ficha', hacer: () => abrirFichaUsuario(u) },
+      !yo && { txt: u.activo ? 'Desactivar' : 'Activar', ico: u.activo ? 'baja' : 'volver', permiso: 'gestion_usuarios', hacer: () => toggleUsuario(u.id, u.activo) },
+      !yo && { txt: 'Borrar el usuario', ico: 'borrar', peligro: true, permiso: 'gestion_usuarios', hacer: () => borrarUsuario(u.id) }
+    ];
   }
 
   function escapeHtml(str) {
@@ -79,6 +134,7 @@
   }
 
   async function toggleUsuario(id, activoActual) {
+    if (esMiUsuario(id)) return;
     const nuevoEstado = !activoActual;
     const ok = await modalConfirm(
       nuevoEstado ? '¿Activar este usuario?' : '¿Desactivar este usuario? No podrá iniciar sesión.',
@@ -95,36 +151,6 @@
       console.error('Error cambiando estado de usuario:', err);
       await modalAlert('No se pudo actualizar el usuario.', { titulo: 'Error' });
     }
-  }
-
-  // ---------------- Selector de rol (botones) + panel de permisos ----------------
-
-  // prefijo: 'nu' (nuevo) o 'eu' (editar)
-  function engancharSelectorRol(prefijo) {
-    const toggle = document.getElementById(`${prefijo}RolToggle`);
-    const hidden = document.getElementById(`${prefijo}Rol`);
-    const panel = document.getElementById(`${prefijo}PermisosPanel`);
-    if (!toggle) return;
-
-    toggle.querySelectorAll('.toggle-seg-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        toggle.querySelectorAll('.toggle-seg-btn').forEach(b => b.classList.remove('activo'));
-        btn.classList.add('activo');
-        hidden.value = btn.dataset.rol;
-        panel.style.display = btn.dataset.rol === 'operador' ? '' : 'none';
-      });
-    });
-  }
-  engancharSelectorRol('nu');
-  engancharSelectorRol('eu');
-
-  function fijarRolEnFormulario(prefijo, rol) {
-    const toggle = document.getElementById(`${prefijo}RolToggle`);
-    const hidden = document.getElementById(`${prefijo}Rol`);
-    const panel = document.getElementById(`${prefijo}PermisosPanel`);
-    hidden.value = rol || 'operador';
-    toggle.querySelectorAll('.toggle-seg-btn').forEach(b => b.classList.toggle('activo', b.dataset.rol === hidden.value));
-    panel.style.display = hidden.value === 'operador' ? '' : 'none';
   }
 
   function leerPermisosDeFormulario(prefijo) {
@@ -152,7 +178,7 @@
     PERMISOS_INCLUIDOS_EN_TIENDAS.forEach(clave => {
       const chkP = document.getElementById(`${prefijo}Perm_${clave}`);
       if (!chkP) return;
-      const label = chkP.closest('.permiso-item');
+      const label = chkP.closest('label');
       if (chkT.checked) {
         if (chkP.dataset.propio == null) chkP.dataset.propio = chkP.checked ? '1' : '0';
         chkP.checked = true;
@@ -166,17 +192,15 @@
       }
     });
   }
-  ['eu', 'nu'].forEach(prefijo => {
-    document.getElementById(`${prefijo}Perm_config_tiendas`)?.addEventListener('change', () => sincronizarPruebasConTiendas(prefijo));
-    // Con Tiendas y agencias marcado, estos checks se ven normales (en
-    // color) pero no se pueden quitar.
-    PERMISOS_INCLUIDOS_EN_TIENDAS.forEach(clave => {
-      document.getElementById(`${prefijo}Perm_${clave}`)?.addEventListener('click', (e) => {
-        if (document.getElementById(`${prefijo}Perm_config_tiendas`)?.checked) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-        }
-      });
+  // Con Tiendas marcado, los incluidos se ven normales (en color) pero no
+  // se pueden quitar.
+  document.getElementById('euPerm_config_tiendas').addEventListener('change', () => sincronizarPruebasConTiendas('eu'));
+  PERMISOS_INCLUIDOS_EN_TIENDAS.forEach(clave => {
+    document.getElementById(`euPerm_${clave}`).addEventListener('click', (e) => {
+      if (document.getElementById('euPerm_config_tiendas').checked) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
     });
   });
 
@@ -244,223 +268,204 @@
     return rol === 'operador' ? leerPermisosDeFormulario(prefijo) : {};
   }
 
-  // ---------------- Botón Guardar de los modales de usuario ----------------
-  // Igual que en el detalle del siniestro: Guardar arriba, apagado mientras
-  // no haya nada que guardar. En Editar se compara con cómo estaba al abrir;
-  // en Nuevo, se enciende al rellenar nombre, usuario y PIN.
-  const baseFormUsuario = { eu: null };
+  // ---------------- Ficha de usuario (alta y modificación) ----------------
+  // Nada se guarda hasta pulsar Guardar. Sin permiso para gestionar
+  // usuarios se abre en "solo ver".
 
-  function fotoFormularioUsuario(prefijo) {
-    const valor = id => (document.getElementById(id)?.value || '').trim();
-    return JSON.stringify({
-      nombre: valor(`${prefijo}Nombre`),
-      usuario: valor(`${prefijo}Usuario`),
-      pin: valor(`${prefijo}Pin`),
-      rol: valor(`${prefijo}Rol`),
-      activo: !!document.getElementById(`${prefijo}Activo`)?.checked,
-      permisos: leerPermisosDeFormulario(prefijo)
+  let fichaUsuario = null;   // { u: el usuario o null si es nuevo, puede, base }
+
+  function errorFichaUsuario(texto) {
+    usEl('euError').textContent = texto || '';
+    usEl('euError').hidden = !texto;
+  }
+
+  function casillasPermisos(raiz) {
+    return [...raiz.querySelectorAll('input[id^="euPerm_"]')];
+  }
+
+  // Lo que depende del rol y de lo marcado: panel de permisos, cuenta y
+  // botones "Marcar todo" / "Quitar todo".
+  function refrescarFichaUsuario() {
+    const rol = usEl('euRol').value;
+    usEl('euRolToggle').querySelectorAll('button').forEach(b => b.classList.toggle('activo', b.dataset.rol === rol));
+    usEl('euPermisosPanel').hidden = rol !== 'operador';
+    usEl('euPermisosNota').hidden = rol === 'operador';
+    usEl('euPermisosNota').textContent = rol === 'admin'
+      ? 'Un administrador tiene acceso a todo: aquí no hay nada que marcar.'
+      : 'Con el rol Lectura puede ver la app, pero no cambiar nada: aquí no hay nada que marcar.';
+    const todas = casillasPermisos(usEl('euPermisosPanel'));
+    usEl('euPermisosTitulo').textContent = `Permisos · ${todas.filter(c => c.checked).length} de ${todas.length}`;
+    usEl('euPermisosPanel').querySelectorAll('.usu-grupo').forEach(g => {
+      g.querySelector('[data-todo]').textContent = casillasPermisos(g).every(c => c.checked) ? 'Quitar todo' : 'Marcar todo';
     });
   }
 
-  function formularioUsuarioListo(prefijo) {
-    if (prefijo === 'eu') return !!baseFormUsuario.eu && fotoFormularioUsuario('eu') !== baseFormUsuario.eu;
-    return ['nuNombre', 'nuUsuario', 'nuPin'].every(id => document.getElementById(id).value.trim());
+  function fotoFichaUsuario() {
+    const valor = id => usEl(id).value.trim();
+    return JSON.stringify([valor('euNombre'), valor('euUsuario'), valor('euPin'), valor('euRol'), usEl('euActivo').checked, leerPermisosDeFormulario('eu')]);
   }
 
-  function actualizarBotonGuardarUsuario(prefijo) {
-    const btn = document.getElementById(prefijo === 'eu' ? 'btnGuardarEditarUsuario' : 'btnGuardarUsuario');
-    if (!btn || btn.classList.contains('guardando')) return;
-    const listo = formularioUsuarioListo(prefijo);
-    btn.disabled = !listo;
-    btn.classList.toggle('sin-cambios', !listo);
-    const sub = document.getElementById(`${prefijo}Sub`);
-    if (sub) {
-      sub.textContent = prefijo === 'eu'
-        ? (listo ? 'Hay cambios sin guardar.' : 'Modifica los datos y pulsa Guardar.')
-        : 'Rellena nombre, usuario y PIN, marca sus permisos y pulsa Guardar.';
-    }
+  function abrirFichaUsuario(u) {
+    const puede = tienePermiso('gestion_usuarios');
+    const yo = !!u && esMiUsuario(u.id);
+
+    usEl('euIniciales').textContent = u ? String(u.nombre || '').trim().split(/\s+/).slice(0, 2).map(p => p[0] || '').join('').toUpperCase() : '+';
+    usEl('euSup').textContent = !u ? 'Usuario · Nuevo' : u.activo ? 'Usuario · Activo' : 'Usuario · Desactivado';
+    usEl('euTitulo').textContent = u ? u.nombre : 'Nuevo usuario';
+    usEl('euNombre').value = u?.nombre || '';
+    usEl('euUsuario').value = u?.usuario || '';
+    usEl('euPin').value = '';
+    usEl('euPinTitulo').textContent = u ? 'Nuevo PIN' : 'PIN';
+    usEl('euPin').placeholder = u ? 'En blanco, no cambia' : 'Mínimo 4 dígitos';
+    usEl('euPinCampo').hidden = !puede;
+    usEl('euRol').value = u?.rol || 'operador';
+    usEl('euActivo').checked = u ? !!u.activo : true;
+    usEl('euActivoFila').hidden = !u;
+    usEl('euActivoAyuda').textContent = yo ? 'No puedes desactivar tu propio usuario' : 'Puede entrar en la app';
+    fijarPermisosEnFormulario('eu', u?.permisos || {});
+
+    usEl('euCopiar').innerHTML = '<option value="">Copiar de otro usuario…</option>' + usuariosCache
+      .filter(x => x.rol === 'operador' && x !== u)
+      .map(x => `<option value="${x.id}">${escapeHtml(x.nombre)}</option>`).join('');
+    usEl('euCopiar').hidden = !puede;
+    usEl('usuarioFichaOverlay').querySelectorAll('.usu-cuerpo input, .usu-ops button').forEach(el => { el.disabled = !puede; });
+    if (yo) usEl('euActivo').disabled = true;
+    usEl('usuarioFichaOverlay').querySelectorAll('[data-todo]').forEach(b => { b.hidden = !puede; });
+    usEl('btnGuardarUsuario').hidden = !puede;
+    usEl('btnBorrarUsuario').hidden = !puede || !u || yo;
+
+    errorFichaUsuario('');
+    refrescarFichaUsuario();
+    fichaUsuario = { u: u || null, puede, base: fotoFichaUsuario() };
+    usEl('usuarioFichaOverlay').classList.add('show');
+    if (!u) setTimeout(() => usEl('euNombre').focus(), 30);
   }
 
-  // ¿Hay algo escrito/cambiado que se perdería al cerrar?
-  function hayCambiosSinGuardarUsuario(prefijo) {
-    if (prefijo === 'eu') return formularioUsuarioListo('eu');
-    const vacio = fotoFormularioUsuario('nu');
-    return !!baseFormUsuario.nu && vacio !== baseFormUsuario.nu;
+  function cerrarFichaUsuario() {
+    fichaUsuario = null;
+    usEl('usuarioFichaOverlay').classList.remove('show');
   }
 
-  async function cerrarModalUsuarioConAviso(prefijo, cerrar) {
-    if (hayCambiosSinGuardarUsuario(prefijo)) {
-      const ok = await modalConfirm('Tienes cambios sin guardar. ¿Descartarlos?', { titulo: 'Descartar cambios', danger: true, textoOk: 'Descartar' });
+  async function intentarCerrarFichaUsuario() {
+    if (!fichaUsuario || usEl('btnGuardarUsuario').disabled) return;
+    if (fichaUsuario.puede && fotoFichaUsuario() !== fichaUsuario.base) {
+      const ok = await modalConfirm('Hay cambios sin guardar en la ficha. Si la cierras, se perderán.',
+        { titulo: 'Cerrar sin guardar', danger: true, textoOk: 'Cerrar sin guardar', textoCancel: 'Seguir editando' });
       if (!ok) return;
     }
-    cerrar();
+    cerrarFichaUsuario();
   }
 
-  // Cualquier cambio dentro del modal (escribir, marcar, elegir rol)
-  // vuelve a comprobar el botón. El rol se cambia con un clic en el
-  // selector, por eso también se escucha "click" (después de aplicarse).
-  [['eu', 'editarUsuarioModalOverlay'], ['nu', 'nuevoUsuarioModalOverlay']].forEach(([prefijo, idOverlay]) => {
-    const overlay = document.getElementById(idOverlay);
-    if (!overlay) return;
-    ['input', 'change', 'click'].forEach(ev => overlay.addEventListener(ev, () => setTimeout(() => actualizarBotonGuardarUsuario(prefijo), 0)));
-  });
+  async function guardarFichaUsuario() {
+    if (!fichaUsuario?.puede) return;
+    const { u, base } = fichaUsuario;
+    if (u && fotoFichaUsuario() === base) { cerrarFichaUsuario(); return; }
 
-  // ---------------- Nuevo usuario ----------------
+    const nombre = usEl('euNombre').value.trim();
+    const usuario = usEl('euUsuario').value.trim();
+    const pin = usEl('euPin').value.trim();
+    const rol = usEl('euRol').value;
+    errorFichaUsuario('');
+    if (!nombre || !usuario) return errorFichaUsuario('Rellena el nombre y el usuario.');
+    if (!u && !pin) return errorFichaUsuario('Rellena el PIN.');
+    if (pin && pin.length < 4) return errorFichaUsuario('El PIN debe tener al menos 4 dígitos.');
 
-  function abrirModalNuevoUsuario() {
-    document.getElementById('nuNombre').value = '';
-    document.getElementById('nuUsuario').value = '';
-    document.getElementById('nuPin').value = '';
-    fijarRolEnFormulario('nu', 'operador');
-    fijarPermisosEnFormulario('nu', {});
-    document.getElementById('nuError').style.display = 'none';
-    baseFormUsuario.nu = fotoFormularioUsuario('nu');
-    actualizarBotonGuardarUsuario('nu');
-    document.getElementById('nuevoUsuarioModalOverlay').classList.add('show');
-  }
-
-  function cerrarModalNuevoUsuario() {
-    document.getElementById('nuevoUsuarioModalOverlay').classList.remove('show');
-  }
-
-  document.getElementById('btnNuevoUsuario').addEventListener('click', abrirModalNuevoUsuario);
-  document.getElementById('btnCerrarNuevoUsuario').addEventListener('click', () => cerrarModalUsuarioConAviso('nu', cerrarModalNuevoUsuario));
-
-  document.getElementById('btnGuardarUsuario').addEventListener('click', async () => {
-    const nombre = document.getElementById('nuNombre').value.trim();
-    const usuario = document.getElementById('nuUsuario').value.trim();
-    const pin = document.getElementById('nuPin').value.trim();
-    const rol = document.getElementById('nuRol').value;
-    const errEl = document.getElementById('nuError');
-    const btn = document.getElementById('btnGuardarUsuario');
-    errEl.style.display = 'none';
-
-    if (!nombre || !usuario || !pin) {
-      errEl.textContent = 'Rellena nombre, usuario y PIN.';
-      errEl.style.display = 'block';
-      return;
-    }
-    if (pin.length < 4) {
-      errEl.textContent = 'El PIN debe tener al menos 4 dígitos.';
-      errEl.style.display = 'block';
-      return;
-    }
-
-    btn.disabled = true;
-    btn.classList.add('guardando');
-
+    const botones = [usEl('btnGuardarUsuario'), usEl('btnBorrarUsuario')];
+    botones.forEach(b => { b.disabled = true; });
     try {
-      const pinHash = await sha256(pin);
-      const permisos = permisosAGuardar('nu', rol);
-      const { error } = await sb.from('usuarios').insert({
-        nombre, usuario, pin_hash: pinHash, rol, permisos
-      });
-      if (error) {
-        if (error.code === '23505') throw new Error('Ese nombre de usuario ya existe.');
-        throw error;
-      }
-      if (typeof registrarAccion === 'function') registrarAccion('usuarios', 'Crear usuario', `${nombre} (${rol})`);
+      const datos = { nombre, usuario, rol, permisos: permisosAGuardar('eu', rol) };
+      if (pin) datos.pin_hash = await sha256(pin);
+      if (u) datos.activo = esMiUsuario(u.id) ? u.activo : usEl('euActivo').checked;
 
-      cerrarModalNuevoUsuario();
-      cargarUsuarios();
-    } catch (err) {
-      console.error('Error creando usuario:', err);
-      errEl.textContent = err.message || 'No se pudo crear el usuario.';
-      errEl.style.display = 'block';
-    } finally {
-      btn.classList.remove('guardando');
-      actualizarBotonGuardarUsuario('nu');
-    }
-  });
-
-  // ---------------- Editar usuario ----------------
-
-  let usuarioEditandoId = null;
-
-  function abrirModalEditarUsuario(id) {
-    const u = usuariosCache.find(x => String(x.id) === String(id));
-    if (!u) return;
-    usuarioEditandoId = id;
-
-    document.getElementById('euNombre').value = u.nombre || '';
-    document.getElementById('euUsuario').value = u.usuario || '';
-    document.getElementById('euPin').value = '';
-    document.getElementById('euActivo').checked = !!u.activo;
-    fijarRolEnFormulario('eu', u.rol || 'operador');
-    fijarPermisosEnFormulario('eu', u.permisos || {});
-    document.getElementById('euError').style.display = 'none';
-    baseFormUsuario.eu = fotoFormularioUsuario('eu');
-    actualizarBotonGuardarUsuario('eu');
-
-    document.getElementById('editarUsuarioModalOverlay').classList.add('show');
-  }
-
-  function cerrarModalEditarUsuario() {
-    document.getElementById('editarUsuarioModalOverlay').classList.remove('show');
-    usuarioEditandoId = null;
-    baseFormUsuario.eu = null;
-  }
-
-  async function guardarEdicionUsuario() {
-    if (!usuarioEditandoId) return;
-    const nombre = document.getElementById('euNombre').value.trim();
-    const usuario = document.getElementById('euUsuario').value.trim();
-    const rol = document.getElementById('euRol').value;
-    const activo = document.getElementById('euActivo').checked;
-    const pin = document.getElementById('euPin').value.trim();
-    const errEl = document.getElementById('euError');
-    errEl.style.display = 'none';
-
-    if (!nombre || !usuario) {
-      errEl.textContent = 'Rellena al menos el nombre y el usuario.';
-      errEl.style.display = 'block';
-      return;
-    }
-    if (pin && pin.length < 4) {
-      errEl.textContent = 'El PIN debe tener al menos 4 dígitos.';
-      errEl.style.display = 'block';
-      return;
-    }
-
-    const btn = document.getElementById('btnGuardarEditarUsuario');
-    btn.disabled = true;
-    try {
-      const cambios = {
-        nombre, usuario, rol, activo,
-        permisos: permisosAGuardar('eu', rol)
-      };
-      if (pin) cambios.pin_hash = await sha256(pin);
-
-      // El id llega del data-editar del botón (texto) y en la caché es un
-      // número: se comparan como texto, si no nunca se encontraba el
-      // usuario "antes" y la auditoría marcaba todos los campos como nuevos.
-      const usuarioAntes = usuariosCache.find(x => String(x.id) === String(usuarioEditandoId));
-      const { error } = await sb.from('usuarios').update(cambios).eq('id', usuarioEditandoId);
+      const { error } = u
+        ? await sb.from('usuarios').update(datos).eq('id', u.id)
+        : await sb.from('usuarios').insert(datos);
       if (error) {
         if (error.code === '23505') throw new Error('Ese nombre de usuario ya existe.');
         throw error;
       }
       if (typeof registrarAccion === 'function') {
-        registrarAccion('usuarios', 'Editar usuario', `${nombre} (${rol})`, cambiosAuditoriaUsuario(usuarioAntes, cambios, !!pin));
+        if (u) registrarAccion('usuarios', 'Editar usuario', `${nombre} (${rol})`, cambiosAuditoriaUsuario(u, datos, !!pin));
+        else registrarAccion('usuarios', 'Crear usuario', `${nombre} (${rol})`);
       }
-
-      cerrarModalEditarUsuario();
+      cerrarFichaUsuario();
       cargarUsuarios();
     } catch (err) {
-      console.error('Error editando usuario:', err);
-      errEl.textContent = err.message || 'No se pudo guardar el usuario.';
-      errEl.style.display = 'block';
+      console.error('Error guardando el usuario:', err);
+      errorFichaUsuario(err.message || 'No se pudo guardar el usuario.');
     } finally {
-      actualizarBotonGuardarUsuario('eu');
+      botones.forEach(b => { b.disabled = false; });
     }
   }
 
-  document.getElementById('btnCerrarEditarUsuario')?.addEventListener('click', () => cerrarModalUsuarioConAviso('eu', cerrarModalEditarUsuario));
-  document.getElementById('btnGuardarEditarUsuario')?.addEventListener('click', guardarEdicionUsuario);
+  // ---------------- Eventos de la lista y la ficha ----------------
+
+  usEl('usFiltroPermiso').innerHTML += CLAVES_PERMISOS.map(c => `<option value="${c}">${escapeHtml(etiquetaPermiso(c))}</option>`).join('');
+  usEl('btnNuevoUsuario').addEventListener('click', () => abrirFichaUsuario(null));
+  usEl('btnUsBuscar').addEventListener('click', cargarUsuarios);
+  usEl('btnUsLimpiar').addEventListener('click', () => { limpiarFiltrosUsuarios(); pintarListaUsuarios(); });
+  usEl('usFiltros').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); cargarUsuarios(); }
+  });
+  usEl('usBuscador').addEventListener('input', pintarListaUsuarios);
+  usEl('usPestanas').addEventListener('click', e => {
+    const b = e.target.closest('[data-pestana]');
+    if (!b) return;
+    const p = US_PESTANAS[Number(b.dataset.pestana)];
+    limpiarFiltrosUsuarios();
+    usEl('usFiltroRol').value = p.rol;
+    usEl('usFiltroEstado').value = p.estado;
+    pintarListaUsuarios();
+  });
+  usEl('listaUsuarios').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    const u = b && usuariosCache.find(x => String(x.id) === b.closest('tr')?.dataset.usuario);
+    if (!u) return;
+    if (b.classList.contains('lst-menu')) abrirMenuFila(b, menuUsuario(u));
+    else abrirFichaUsuario(u);
+  });
+  usEl('listaUsuarios').addEventListener('scroll', cerrarMenuFila);
+
+  usEl('btnCerrarUsuario').addEventListener('click', intentarCerrarFichaUsuario);
+  usEl('btnGuardarUsuario').addEventListener('click', guardarFichaUsuario);
+  usEl('btnBorrarUsuario').addEventListener('click', () => borrarUsuario(fichaUsuario.u.id));
+  usEl('euRolToggle').addEventListener('click', e => {
+    const b = e.target.closest('[data-rol]');
+    if (!b) return;
+    usEl('euRol').value = b.dataset.rol;
+    refrescarFichaUsuario();
+  });
+  usEl('euPermisosPanel').addEventListener('change', refrescarFichaUsuario);
+  usEl('euPermisosPanel').addEventListener('click', e => {
+    const b = e.target.closest('[data-todo]');
+    if (!b) return;
+    const casillas = casillasPermisos(b.closest('.usu-grupo'));
+    const poner = !casillas.every(c => c.checked);
+    const tiendas = casillas.find(c => c.id === 'euPerm_config_tiendas');
+    // «Tiendas» lleva otros dos incluidos y bloqueados: al quitarla hay que
+    // soltarlos antes de desmarcarlos.
+    if (!poner && tiendas) { tiendas.checked = false; sincronizarPruebasConTiendas('eu'); }
+    casillas.forEach(c => { if (c.dataset.propio == null) c.checked = poner; });
+    if (poner && tiendas) sincronizarPruebasConTiendas('eu');
+    refrescarFichaUsuario();
+  });
+  usEl('euCopiar').addEventListener('change', e => {
+    const de = usuariosCache.find(x => String(x.id) === e.target.value);
+    e.target.value = '';
+    if (!de) return;
+    fijarPermisosEnFormulario('eu', de.permisos || {});
+    refrescarFichaUsuario();
+    mostrarToast(`Copiados los permisos de ${de.nombre}. Falta guardar.`);
+  });
+  // Un clic fuera NO cierra la ficha (solo la ✕ o Escape).
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && fichaUsuario && !usEl('modalOverlay')?.classList.contains('show')) intentarCerrarFichaUsuario();
+  });
 
   // ---------------- Borrar usuario ----------------
 
   async function borrarUsuario(id) {
+    if (esMiUsuario(id)) return;
     const u = usuariosCache.find(x => String(x.id) === String(id));
     const ok = await modalConfirm(
       `¿Borrar definitivamente a ${u ? u.nombre : 'este usuario'}? Esta acción no se puede deshacer.`,
@@ -471,6 +476,7 @@
       const { error } = await sb.from('usuarios').delete().eq('id', id);
       if (error) throw error;
       if (typeof registrarAccion === 'function') registrarAccion('usuarios', 'Borrar usuario', u ? u.nombre : '');
+      cerrarFichaUsuario();
       cargarUsuarios();
     } catch (err) {
       console.error('Error borrando usuario:', err);
@@ -479,9 +485,10 @@
   }
 
   // Recargar la tabla SIEMPRE al entrar en la pestaña Usuarios, para ver
-  // los cambios hechos por otros compañeros sin reiniciar la app.
+  // los cambios hechos por otros compañeros sin reiniciar la app. Se entra
+  // siempre con los filtros limpios.
   document.querySelectorAll('[data-view="config-usuarios"]').forEach(el => {
-    el.addEventListener('click', () => { cargarUsuarios(); });
+    el.addEventListener('click', () => { limpiarFiltrosUsuarios(); cargarUsuarios(); });
   });
   document.getElementById('btnRecargarUsuarios')?.addEventListener('click', (e) =>
     recargarConGiro(e.currentTarget, cargarUsuarios));
