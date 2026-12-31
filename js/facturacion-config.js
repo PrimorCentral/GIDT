@@ -2,44 +2,49 @@
 // Configuración: destinatarios de Facturación (usados al enviar un
 // albarán desde el Panel siniestros)
 // ---------------------------------------------------------------
-// Requiere: sb, escapeHtml, modalAlert   (supabase-client.js / ui-modal.js)
-// Vive dentro de la misma pestaña "Configuración → Emails", debajo de
-// las tarjetas por agencia (donde ya se edita el nombre comercial, en
-// js/emails.js).
+// Requiere: sb, escapeHtml, modalAlert, modalConfirm   (supabase-client.js / ui-modal.js)
+//           htmlListaCorreos, emailValido              (emails.js, cargado antes)
+// Vive dentro de la misma pestaña "Gestión → Agencias", en su propia
+// pestaña (js/emails.js).
 
 async function cargarEmailsFacturacion() {
   const cont = document.getElementById('listaEmailsFacturacion');
   if (!cont) return;
-  cont.innerHTML = '<div class="card"><div class="empty"><p>Cargando…</p></div></div>';
   try {
     const { data, error } = await sb.from('facturacion_emails').select('id, email').eq('activo', true).order('id');
     if (error) throw error;
 
-    cont.innerHTML = `
-      <div class="email-card">
-        <div class="email-chips">
-          ${data.map(r => `
-            <span class="email-chip">${escapeHtml(r.email)}<button data-quitar-facturacion="${r.id}">✕</button></span>
-          `).join('') || '<span style="font-size:12.5px; color:var(--ink-soft);">Sin destinatarios configurados</span>'}
-        </div>
-        <div class="email-add-row">
-          <input type="email" class="form-input" id="inputNuevoEmailFacturacion" placeholder="facturacion@ejemplo.com">
-          <button class="btn" id="btnAnadirEmailFacturacion">Añadir</button>
-        </div>
-      </div>`;
+    // Mismo aspecto que la lista de agencias (htmlListaCorreos, js/emails.js)
+    cont.innerHTML = htmlListaCorreos({
+      titulo: 'Destinatarios de Facturación',
+      nota: 'A quién se envía el correo al adjuntar un albarán en el Panel siniestros.',
+      filas: data,
+      atributoQuitar: 'data-quitar-facturacion',
+      idInput: 'inputNuevoEmailFacturacion',
+      idBoton: 'btnAnadirEmailFacturacion',
+      placeholder: 'facturacion@ejemplo.com',
+      vacio: 'Sin destinatarios configurados.'
+    });
+    cont.querySelector('.btn-recargar').addEventListener('click', (e) =>
+      recargarConGiro(e.currentTarget, () => conCargaGlobal(cargarEmailsFacturacion)));
 
     cont.querySelectorAll('[data-quitar-facturacion]').forEach(btn => {
-      btn.addEventListener('click', () => quitarEmailFacturacion(Number(btn.dataset.quitarFacturacion)));
+      btn.addEventListener('click', () => quitarEmailFacturacion(Number(btn.dataset.quitarFacturacion), btn.dataset.email));
     });
 
     const input = document.getElementById('inputNuevoEmailFacturacion');
     const btnAdd = document.getElementById('btnAnadirEmailFacturacion');
-    const anadir = () => { const val = input.value.trim(); if (val) anadirEmailFacturacion(val); };
+    const anadir = async () => {
+      const val = input.value.trim();
+      if (!val) return;
+      if (!emailValido(val)) { await modalAlert('Ese correo no parece correcto.', { titulo: 'Correo no válido' }); return; }
+      anadirEmailFacturacion(val);
+    };
     btnAdd.addEventListener('click', anadir);
     input.addEventListener('keydown', e => { if (e.key === 'Enter') anadir(); });
   } catch (err) {
     console.error('Error cargando emails de facturación:', err);
-    cont.innerHTML = '<div class="card"><div class="empty"><p style="color:var(--grave);">Error al cargar.</p></div></div>';
+    cont.innerHTML = '<div class="empty"><p style="color:var(--grave);">Error al cargar.</p></div>';
   }
 }
 
@@ -54,13 +59,17 @@ async function anadirEmailFacturacion(email) {
   }
 }
 
-async function quitarEmailFacturacion(id) {
+async function quitarEmailFacturacion(id, email) {
+  const ok = await modalConfirm(`${email}\n\nDejará de recibir los correos de facturación.`,
+    { titulo: 'Quitar destinatario', danger: true, textoOk: 'Quitar' });
+  if (!ok) return;
   try {
     const { error } = await sb.from('facturacion_emails').delete().eq('id', id);
     if (error) throw error;
     cargarEmailsFacturacion();
   } catch (err) {
     console.error('Error quitando email de facturación:', err);
+    await modalAlert('No se pudo quitar ese destinatario. Inténtalo de nuevo.', { titulo: 'Error' });
   }
 }
 

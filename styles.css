@@ -700,43 +700,6 @@
   table.tabla-tiendas th.th-transito{ width:90px; color:var(--ink-soft); }
 
   /* ---------- Emails por agencia ---------- */
-  .email-card{
-    background:var(--panel); border:1px solid var(--border); border-radius:var(--radius-lg);
-    padding:16px 18px; margin-bottom:10px;
-  }
-  .email-card .cabecera{ display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:10px; gap:12px; }
-  .email-card-titulos{ min-width:0; }
-  .email-card b{ font-size:13.5px; }
-  .email-comercial-linea{ display:flex; align-items:center; gap:6px; margin-top:3px; }
-  .email-comercial-texto{ font-size:12px; color:var(--ink-soft); }
-  .email-comercial-anadir{
-    border:0; background:transparent; padding:0; cursor:pointer;
-    font-size:12px; font-style:italic; color:var(--ink-soft); opacity:.75;
-  }
-  .email-comercial-anadir:hover{ opacity:1; text-decoration:underline; }
-  .email-comercial-linea .mini-btn{ width:22px; height:22px; font-size:11px; padding:0; }
-  /* Dar de baja / reactivar agencias (Gestión de agencias) */
-  .agencia-cabecera-acciones{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
-  .agencia-btn-baja{ font-size:12px; padding:5px 10px; white-space:nowrap; }
-  .agencia-btn-baja.atenuado{ opacity:.5; }
-  .agencias-baja-seccion{ margin-top:22px; }
-  .agencias-baja-seccion summary{ cursor:pointer; font-weight:700; font-size:13.5px; color:var(--ink-soft); padding:6px 0 10px; }
-  .email-card.agencia-de-baja{ border-style:dashed; opacity:.8; }
-  .agencia-badge-baja{
-    display:inline-block; margin-left:8px; font-size:11px; font-weight:700; vertical-align:middle;
-    background:var(--panel-muted); color:var(--ink-soft); border-radius:12px; padding:2px 9px;
-  }
-  .email-chips{ display:flex; flex-wrap:wrap; gap:7px; margin-bottom:10px; }
-  .email-chip{
-    display:flex; align-items:center; gap:6px; background:var(--panel-muted);
-    border:1px solid var(--border); border-radius:99px; padding:5px 6px 5px 11px;
-    font-size:12.5px;
-  }
-  .email-chip button{
-    border:0; background:transparent; cursor:pointer; color:var(--ink-soft);
-    width:16px; height:16px; border-radius:50%; font-size:12px; line-height:1;
-  }
-  .email-chip button:hover{ background:var(--grave-bg); color:var(--grave); }
   .email-add-row{ display:flex; gap:8px; }
   .email-add-row input{ flex:1; }
 
@@ -2228,24 +2191,12 @@ body:not(.perm-config_tiendas) #tablaSupervisoresBody .usr-ico{
   opacity:.6;
 }
 
-/* Sin permiso de "Emails y nombre comercial": página visible (si
-   perm-config_emails la deja ver) pero sin poder añadir agencia,
-   editar nombre comercial/grupo de envío, ni añadir/quitar emails.
-   Acotado a #listaEmailsAgencias para no afectar a los listados de
-   Facturación/CC (justo debajo), que ya tienen su propio permiso.
-   El campo de texto de "añadir email" se queda solo atenuado; el
-   botón "Añadir" se queda pulsable (avisa al pulsar). */
+/* Sin permiso de "Agencias": la lista y las fichas se pueden ver, pero no
+   dar de alta, modificar ni dar de baja. La ficha se abre en "solo ver"
+   (js/emails.js) y el resto de botones avisan al pulsar. */
 body:not(.perm-config_emails) #btnNuevaAgencia,
-body:not(.perm-config_emails) #listaEmailsAgencias [data-editar-comercial],
-body:not(.perm-config_emails) #listaEmailsAgencias [data-editar-grupo],
-body:not(.perm-config_emails) #listaEmailsAgencias [data-quitar],
-body:not(.perm-config_emails) #listaEmailsAgencias [data-dar-baja],
-body:not(.perm-config_emails) #listaEmailsAgencias [data-reactivar],
-body:not(.perm-config_emails) #listaEmailsAgencias .email-add-row button{
+body:not(.perm-config_emails) #lstMenu [data-ag-permiso]{
   opacity:.5;
-}
-body:not(.perm-config_emails) #listaEmailsAgencias .email-add-row input{
-  pointer-events:none !important; opacity:.5;
 }
 
 /* Sin permiso de "Destinatarios de Facturación" (dentro de la página
@@ -2274,7 +2225,7 @@ body:not(.perm-config_cc_transporte) #listaEmailsCC .email-add-row input{
    quedan pulsables (permisos-aviso.js avisa al pulsar); los campos de
    formulario siguen bloqueados sin más (un aviso por cada campo sería
    spam navegando/leyendo). */
-body.rol-lectura button:not(.dropdown button):not(.toggle-seg-btn):not(.filtros-modal-close):not(.ps-kpi-detalle-btn):not(#btnRefrescarPanelSiniestros):not(.btn-recargar):not([data-view]):not(#btnCerrarPsModal):not(#btnImprimirPanelSiniestro),
+body.rol-lectura button:not(.dropdown button):not(.toggle-seg-btn):not(.filtros-modal-close):not(.ps-kpi-detalle-btn):not(#btnRefrescarPanelSiniestros):not(.btn-recargar):not([data-view]):not(#btnCerrarPsModal):not(#btnImprimirPanelSiniestro):not(.lst-libre),
 body.rol-lectura .btn:not(#btnCerrarPsModal):not(#btnImprimirPanelSiniestro),
 body.rol-lectura .link-accion,
 body.rol-lectura .usr-ico,
@@ -2286,7 +2237,6 @@ body.rol-lectura .ps-form-grid select,
 body.rol-lectura .ps-form-grid textarea,
 body.rol-lectura .ps-recogida-fila input,
 body.rol-lectura .ps-recogida-fila select,
-body.rol-lectura .email-card input,
 body.rol-lectura .email-add-row input,
 body.rol-lectura .i-motivo-check,
 body.rol-lectura .i-obs,
@@ -4095,4 +4045,151 @@ table.fe-tabla tr.fe-sel td{ background:#FFF8F1; }
   .fe-ap-festivo{ min-width:0; width:100%; }
   .fe-bus-fila{ grid-template-columns:22px 52px minmax(0,1fr); }
   .fe-bus-est{ grid-column:3; justify-self:start; }
+}
+
+/* =====================================================================
+   LISTAS (mismo estilo que Gestor de Flota): filtros a la vista, pestañas,
+   barra oscura con el "+", tabla y menú de fila. Las usa Gestión →
+   Agencias (js/emails.js, facturacion-config.js y cc-config.js).
+   ===================================================================== */
+#view-config-emails.active{ height:100%; min-height:0; }
+main:has(#view-config-emails.active){ padding-top:14px; padding-bottom:14px; }
+.lst{ display:flex; flex-direction:column; gap:12px; height:100%; min-height:0; }
+.lst [hidden]{ display:none !important; }
+
+.lst-filtros{
+  display:flex; align-items:flex-end; flex-wrap:wrap; gap:10px 12px; flex:0 0 auto;
+  padding:10px 14px 12px; background:#fff; border:1px solid #dde3ec; border-radius:6px;
+}
+.lst-filtros label{ display:flex; flex-direction:column; gap:4px; font-size:10.5px; font-weight:600; letter-spacing:.3px; text-transform:uppercase; color:#3d4452; }
+.lst-filtros input, .lst-filtros select{
+  height:31px; min-width:130px; max-width:220px; padding:0 9px; border:1px solid #c9d1dc; border-radius:3px;
+  background:#fff; font:400 12.5px var(--font-ui); color:#1f2430;
+}
+.lst-filtros input{ width:180px; }
+.lst-hueco{ flex:1; }
+.lst-redondo{
+  display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; flex:none; padding:0;
+  border:0; border-radius:50%; color:#fff; cursor:pointer; box-shadow:0 1px 3px rgba(10,20,40,.25); transition:filter .12s, transform .12s;
+}
+.lst-redondo svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2.3; stroke-linecap:round; stroke-linejoin:round; }
+.lst-redondo.buscar{ background:#1592a8; }
+.lst-redondo.limpiar{ background:#6b7685; }
+.lst-redondo:hover{ filter:brightness(1.12); }
+.lst-redondo:active{ transform:scale(.94); }
+.lst-btn{ height:32px; padding:0 14px; border:1px solid #c3ccd9; border-radius:5px; background:#fff; color:#333c4d; font:600 13px var(--font-ui); cursor:pointer; }
+.lst-btn:hover{ border-color:#1a1a2e; }
+
+.lst-tabs{ display:flex; flex-wrap:wrap; gap:4px; padding:0 2px; border-bottom:2px solid #d5dbe4; flex:0 0 auto; }
+.lst-tabs button{
+  display:inline-flex; align-items:center; gap:8px; height:32px; margin-bottom:-2px; padding:0 16px; border:0;
+  border-radius:4px 4px 0 0; background:#3d4654; color:#dfe4ec; font:700 13px var(--font-ui); cursor:pointer;
+}
+.lst-tabs button:hover{ background:#4b5566; color:#fff; }
+.lst-tabs button[aria-selected="true"]{ background:#fff; color:#0E1726; box-shadow:inset 0 0 0 1px #d5dbe4; border-bottom:2px solid #fff; }
+.lst-tabs em{ padding:1px 7px; border-radius:10px; background:#6b7685; color:#fff; font-style:normal; font-size:12px; font-weight:800; }
+.lst-tabs em.aviso{ background:#b45309; }
+
+.lst-caja{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; background:#fff; border:1px solid #dde3ec; border-radius:6px; overflow:hidden; }
+.lst-barra{ display:flex; align-items:center; gap:9px; min-height:42px; padding:6px 12px; background:#1c2333; color:#fff; flex:0 0 auto; }
+.lst-barra h2{ margin:0; font-size:14.5px; font-weight:700; white-space:nowrap; }
+.lst-mas{ width:27px; height:27px; flex:none; padding:0; border:0; border-radius:50%; background:#d93636; color:#fff; font:700 19px/25px var(--font-ui); cursor:pointer; }
+.lst-mas:hover{ background:#ef5050; }
+.lst-acc{ height:28px; padding:0 11px; border:1px solid rgba(255,255,255,.32); border-radius:5px; background:none; color:#fff; font:700 12.5px var(--font-ui); white-space:nowrap; cursor:pointer; }
+.lst-acc:hover{ background:rgba(255,255,255,.14); }
+.lst-acc:disabled{ opacity:.5; cursor:wait; }
+.lst-q{ width:210px; height:28px; padding:0 9px; border:0; border-radius:5px; background:#fff; font:400 13px var(--font-ui); color:#1f2430; }
+.lst-total{ min-width:56px; font-size:13px; font-weight:600; color:#c9cfdb; text-align:right; white-space:nowrap; }
+.lst-total b{ color:#fff; font-weight:700; }
+.lst-nota{ display:flex; align-items:center; flex-wrap:wrap; gap:8px 18px; padding:9px 14px; background:#f1f4f9; border-bottom:1px solid #dde3ec; font-size:13px; color:#333c4d; flex:0 0 auto; }
+.lst-nota .email-add-row{ margin-left:auto; }
+.lst-nota .email-add-row input{ width:260px; height:32px; padding:0 9px; border:1px solid #c9d1dc; border-radius:5px; background:#fff; font:400 13px var(--font-ui); }
+
+.lst-tabla{ flex:1 1 auto; min-height:0; overflow:auto; }
+.lst-tabla table{ width:100%; border-collapse:separate; border-spacing:0; font-size:13px; }
+.lst-tabla th{ position:sticky; top:0; z-index:2; height:32px; padding:0 12px; background:#252d40; color:#fff; font-size:12.5px; font-weight:600; text-align:left; white-space:nowrap; }
+.lst-tabla td{ height:40px; padding:0 12px; border-bottom:1px solid #e3e7ed; background:#fff; color:#2b303b; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.lst-tabla tbody tr:nth-child(even) td{ background:#f6f7f9; }
+.lst-tabla tbody tr:hover td{ background:#f1f5fb; }
+.lst-tabla tbody tr.sel td{ background:#e3e7ee; }
+.lst-tabla .lst-m{ width:1px; padding:0 2px 0 10px; }
+.lst-tabla .lst-num{ text-align:right; }
+.lst-tabla .lst-largo{ max-width:320px; overflow:hidden; text-overflow:ellipsis; }
+.lst-tabla td.lst-vacio, .lst-tabla tbody tr:hover td.lst-vacio{ height:auto; padding:26px 16px; background:#fff; font-size:13.5px; color:#5b6577; white-space:normal; border:0; }
+.lst-menu{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; width:30px; height:30px; padding:0; border:0; border-radius:50%; background:#2f5fa8; cursor:pointer; }
+.lst-menu i{ width:12px; height:1.8px; border-radius:1px; background:#fff; }
+.lst-menu:hover, .lst-menu[aria-expanded="true"]{ background:#1a1a2e; }
+.lst-link{ max-width:100%; padding:4px 0; border:0; background:none; overflow:hidden; text-overflow:ellipsis; font:400 13px var(--font-ui); color:#1a6fd1; text-align:left; vertical-align:middle; cursor:pointer; }
+.lst-link:hover{ text-decoration:underline; }
+.lst-link.rojo{ color:#c0271d; }
+.lst-suave{ color:#5b6577; }
+.lst-falta{ font-weight:600; color:#a23b0a; }
+.lst-p{ display:inline-flex; align-items:center; gap:7px; }
+.lst-p::before{ content:''; width:8px; height:8px; flex:none; border-radius:50%; background:#9aa3b2; }
+.lst-p.ok::before{ background:#16a34a; }
+.lst :focus-visible{ outline:2px solid #1466d8; outline-offset:1px; }
+.lst-barra :focus-visible{ outline-color:#fff; }
+
+#lstMenu{ visibility:hidden; position:fixed; left:0; top:0; z-index:290; min-width:220px; padding:4px 0; background:#fff; border:1px solid #e1e5ec; border-radius:6px; box-shadow:0 6px 22px rgba(10,14,30,.22); }
+#lstMenu.ver{ visibility:visible; }
+#lstMenu button{ display:flex; align-items:center; gap:12px; width:100%; min-height:38px; padding:8px 16px; border:0; background:none; font:400 14px var(--font-ui); color:#1f2a3c; text-align:left; cursor:pointer; outline:none; }
+#lstMenu button + button{ border-top:1px solid #edf0f4; }
+#lstMenu svg{ flex:none; width:18px; height:18px; fill:none; stroke:#4a5366; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+#lstMenu button:hover, #lstMenu button:focus-visible{ background:#f1f5fb; }
+#lstMenu button.peligro{ color:#c0271d; }
+#lstMenu button.peligro svg{ stroke:#c0271d; }
+#lstMenu button.peligro:hover, #lstMenu button.peligro:focus-visible{ background:#fdf0ef; }
+
+/* ---------- Ficha (ventana con cabecera oscura) ---------- */
+.fch{ width:100%; max-width:780px; max-height:calc(100dvh - 40px); display:flex; flex-direction:column; background:#fff; border-radius:14px; overflow:hidden; box-shadow:0 24px 60px rgba(14,23,38,.35); color:#1a1a2e; animation:modalIn .16s ease; }
+.fch-head{ display:flex; align-items:center; gap:16px; padding:20px 24px; background:#1a1a2e; color:#fff; flex:0 0 auto; }
+.fch-ini{ width:52px; height:52px; border-radius:10px; background:rgba(255,255,255,.14); flex:none; display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:800; }
+.fch-tit{ flex:1; min-width:0; }
+.fch-sup{ font-size:12px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:#a3abbb; }
+.fch-tit h2{ margin:2px 0 0; font-size:22px; font-weight:800; line-height:1.2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.fch-acciones{ display:flex; gap:8px; flex:none; }
+.fch-btn{ width:40px; height:40px; padding:0; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,.28); border-radius:8px; background:rgba(255,255,255,.08); color:#fff; cursor:pointer; }
+.fch-btn[hidden]{ display:none; }
+.fch-btn:hover{ background:rgba(255,255,255,.2); }
+.fch-btn svg{ width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+.fch-btn.guardar{ background:#16a34a; border-color:#16a34a; }
+.fch-btn.guardar:hover{ background:#15803d; }
+.fch-btn.baja{ color:#ffb4ab; }
+.fch-btn:disabled{ opacity:.6; cursor:wait; }
+.fch-btn:focus-visible{ outline:2px solid #fff; outline-offset:2px; }
+.fch-body{ padding:24px; display:flex; flex-direction:column; gap:22px; overflow-y:auto; }
+.fch-grid{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:14px 12px; }
+.fch-campo{ display:flex; flex-direction:column; gap:6px; }
+.fch-campo.ancho{ grid-column:1 / -1; }
+.fch-campo > span, .fch-lbl{ font-size:11px; font-weight:800; letter-spacing:.8px; text-transform:uppercase; color:#4a5366; }
+.fch-lbl{ margin-bottom:8px; }
+.fch-campo input, .fch-fijo{ width:100%; height:42px; padding:0 12px; border:1px solid #c3c9d4; border-radius:8px; background:#fff; color:#1a1a2e; font:600 14.5px var(--font-ui); outline:none; }
+.fch-campo input::placeholder{ color:#7a8392; font-weight:400; }
+.fch-campo input:focus{ border-color:#1a1a2e; box-shadow:0 0 0 3px rgba(26,26,46,.12); }
+.fch-fijo, .fch-campo input:disabled{ background:#f1f3f6; color:#4a5366; cursor:not-allowed; }
+.fch-fijo{ display:flex; align-items:center; cursor:default; }
+.fch-chips{ display:flex; flex-wrap:wrap; gap:8px; }
+.fch-chip{ display:inline-flex; align-items:center; gap:8px; padding:6px 10px 6px 12px; border:1px solid #c3c9d4; border-radius:6px; background:#f8f9fb; font-size:13.5px; font-weight:600; overflow-wrap:anywhere; }
+.fch-chip button{ width:20px; height:20px; padding:0; border:0; border-radius:50%; background:none; color:#b42318; font-size:13px; line-height:1; cursor:pointer; }
+.fch-chip button:hover{ background:#fde3e0; }
+.fch-anadir{ display:flex; gap:8px; margin-top:12px; }
+.fch-anadir[hidden], .fch-error[hidden]{ display:none; }
+.fch-anadir .fch-campo{ flex:1; }
+.fch-anadir .lst-btn{ height:42px; padding:0 18px; }
+.fch-error{ background:#fef3f2; border:1px solid #f1b4b4; color:#b42318; border-radius:9px; padding:10px 14px; font-size:13.5px; font-weight:600; }
+
+@media (max-width:768px){
+  #view-config-emails.active, .lst{ height:auto; }
+  .lst-filtros label{ flex:1 1 140px; min-width:0; }
+  .lst-filtros input, .lst-filtros select{ width:100%; min-width:0; max-width:none; height:42px; font-size:16px; }
+  .lst-filtros .lst-hueco{ display:none; }
+  .lst-redondo{ width:44px; height:44px; }
+  .lst-barra{ flex-wrap:wrap; }
+  .lst-q{ order:5; width:100%; height:40px; font-size:16px; }
+  .lst-nota .email-add-row{ width:100%; margin-left:0; }
+  .lst-nota .email-add-row input{ width:auto; min-width:0; }
+  .fch-head{ padding:16px; flex-wrap:wrap; gap:12px; }
+  .fch-ini{ display:none; }
+  .fch-body{ padding:16px; }
+  .fch-grid{ grid-template-columns:1fr; }
 }

@@ -1084,34 +1084,37 @@
 
     <!-- ============ CONFIGURACIÓN: EMAILS ============ -->
     <section class="view" id="view-config-emails">
-      <div class="page-head">
-        <div>
-          <h1>✉️ Agencias</h1>
-          <p>Destinatarios de los informes e incidencias.</p>
+      <div class="lst">
+        <div class="lst-filtros" id="agFiltros">
+          <label>Agencia<input type="text" id="agFiltroNombre" placeholder="Nombre" autocomplete="off"></label>
+          <label>Correo<input type="text" id="agFiltroCorreo" placeholder="Destinatario" autocomplete="off"></label>
+          <label>Grupo de envío<select id="agFiltroGrupo"><option value="">Todos</option></select></label>
+          <label>Destinatarios<select id="agFiltroDest"><option value="">Todas</option><option value="si">Con destinatarios</option><option value="no">Sin destinatarios</option></select></label>
+          <label>Estado<select id="agFiltroEstado"><option value="activas" selected>Activas</option><option value="baja">De baja</option><option value="">Todas</option></select></label>
+          <span class="lst-hueco"></span>
+          <button type="button" class="lst-redondo limpiar lst-libre" id="btnAgLimpiar" title="Limpiar los filtros" aria-label="Limpiar los filtros"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h13l-5 6v6l-3 2v-8z"/><path d="M16 14l5 5M21 14l-5 5"/></svg></button>
+          <button type="button" class="lst-redondo buscar lst-libre" id="btnAgBuscar" title="Buscar" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
         </div>
-        <div style="display:flex; gap:10px;">
-          <button class="ps-btn-icon btn-recargar" id="btnRecargarAgencias" title="Recargar"><span class="ps-refresh-icon">🔄</span></button>
-          <button class="btn primary" id="btnNuevaAgencia">➕ Nueva agencia</button>
-        </div>
-      </div>
 
-      <div id="listaEmailsAgencias"></div>
+        <div class="lst-tabs" id="agPestanas" role="tablist"></div>
 
-      <div class="page-head" style="margin-top:32px;">
-        <div>
-          <h1 style="font-size:19px;">📠 Destinatarios de Facturación</h1>
-          <p>A quién se envía el correo al adjuntar un albarán en el Panel siniestros.</p>
+        <div class="lst-caja" id="agCajaAgencias">
+          <div class="lst-barra">
+            <button type="button" class="lst-mas" id="btnNuevaAgencia" title="Nueva agencia" aria-label="Nueva agencia">+</button>
+            <h2>Agencias</h2>
+            <span class="lst-hueco"></span>
+            <button type="button" class="lst-acc btn-recargar" id="btnRecargarAgencias">Recargar</button>
+            <input type="search" class="lst-q" id="agBuscador" placeholder="Buscar en la lista…" aria-label="Buscar en la lista" autocomplete="off">
+            <span class="lst-total" id="agTotal" role="status"></span>
+          </div>
+          <div class="lst-tabla" id="listaEmailsAgencias"></div>
         </div>
-      </div>
-      <div id="listaEmailsFacturacion"></div>
 
-      <div class="page-head" style="margin-top:32px;">
-        <div>
-          <h1 style="font-size:19px;">📋 CC Transporte</h1>
-          <p>Direcciones que van siempre en copia (CC) en TODOS los correos que envía la app: roturas, facturación, informes a agencias, etc.</p>
-        </div>
+        <!-- Destinatarios de Facturación (js/facturacion-config.js) -->
+        <div class="lst-caja" id="listaEmailsFacturacion" hidden></div>
+        <!-- CC Transporte (js/cc-config.js) -->
+        <div class="lst-caja" id="listaEmailsCC" hidden></div>
       </div>
-      <div id="listaEmailsCC"></div>
     </section>
 
     <!-- ============ CONFIGURACIÓN: GRAVEDAD DE MOTIVOS ============ -->
@@ -3001,39 +3004,47 @@
   </div>
 </div>
 
-<!-- Modal: nueva agencia -->
-<div class="modal-overlay" id="nuevaAgenciaModalOverlay">
-  <div class="modal-box" role="dialog" aria-modal="true" style="max-width:480px; position:relative;">
-    <button class="filtros-modal-close" id="btnCerrarNuevaAgencia" style="position:absolute; right:16px; top:16px;">✕</button>
-    <h3 class="modal-title">➕ Nueva agencia</h3>
-
-    <div style="display:flex; flex-direction:column; gap:14px; margin-top:10px;">
-      <div>
-        <label class="form-label">Nombre de la agencia</label>
-        <input type="text" id="naNombre" class="form-input" placeholder="Ej: DHL">
+<!-- Ficha de agencia: alta y modificación (Gestión → Agencias) — js/emails.js -->
+<div class="modal-overlay fch-overlay" id="agFichaOverlay">
+  <div class="fch" role="dialog" aria-modal="true" aria-labelledby="agFichaTitulo">
+    <div class="fch-head">
+      <div class="fch-ini" id="agFichaIniciales" aria-hidden="true"></div>
+      <div class="fch-tit">
+        <div class="fch-sup" id="agFichaSup"></div>
+        <h2 id="agFichaTitulo"></h2>
       </div>
-      <div>
-        <label class="form-label">Nombre comercial</label>
-        <input type="text" id="naNombreComercial" class="form-input" placeholder="Ej: DHL PARCEL IBERIA, S.L.U (opcional)">
-      </div>
-      <div>
-        <label class="form-label">Grupo de envío (resumen mensual)</label>
-        <input type="text" id="naGrupoEnvio" class="form-input" placeholder="Ej: CBL (opcional, para agrupar con otra agencia)">
-      </div>
-      <div>
-        <label class="form-label">Emails de destinatario</label>
-        <textarea id="naEmails" class="form-input" rows="3" placeholder="uno@email.com, otro@email.com&#10;(uno por línea o separados por comas)"></textarea>
+      <div class="fch-acciones">
+        <button type="button" class="fch-btn baja" id="agFichaBaja" title="Dar de baja" aria-label="Dar de baja"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></svg></button>
+        <button type="button" class="fch-btn" id="agFichaReactivar" title="Reactivar" aria-label="Reactivar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14l-5-5 5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+        <button type="button" class="fch-btn guardar" id="agFichaGuardar" title="Guardar" aria-label="Guardar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+        <button type="button" class="fch-btn lst-libre" id="agFichaCerrar" title="Cerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
     </div>
-
-    <p class="err" id="naError" style="display:none; color:var(--grave); font-size:12.5px; margin:12px 0 0;"></p>
-
-    <div class="modal-footer" style="margin-top:18px;">
-      <button class="btn" id="btnCancelarNuevaAgencia">Cancelar</button>
-      <button class="btn primary" id="btnGuardarNuevaAgencia">💾 Crear agencia</button>
+    <div class="fch-body">
+      <div class="fch-grid">
+        <label class="fch-campo"><span>Nombre de la agencia</span><input type="text" id="agFichaNombre" autocomplete="off"></label>
+        <label class="fch-campo"><span>Grupo de envío (resumen mensual)</span><input type="text" id="agFichaGrupo" placeholder="Opcional. Ej: CBL" autocomplete="off" title="Las agencias con el mismo grupo se envían juntas, en un único PDF y correo, al mandar el resumen mensual."></label>
+        <label class="fch-campo ancho"><span>Nombre comercial</span><input type="text" id="agFichaComercial" placeholder="Opcional. Ej: DHL PARCEL IBERIA, S.L.U" autocomplete="off"></label>
+      </div>
+      <div>
+        <div class="fch-lbl" id="agFichaDestTitulo">Destinatarios</div>
+        <div class="fch-chips" id="agFichaChips"></div>
+        <div class="fch-anadir" id="agFichaAnadirFila">
+          <label class="fch-campo"><input type="text" id="agFichaEmail" placeholder="nuevo@email.com" inputmode="email" autocomplete="off" aria-label="Nuevo destinatario"></label>
+          <button type="button" class="lst-btn" id="agFichaAnadir">Añadir</button>
+        </div>
+      </div>
+      <div id="agFichaTiendasBloque">
+        <div class="fch-lbl">Tiendas asignadas</div>
+        <div class="fch-fijo" id="agFichaTiendas"></div>
+      </div>
+      <div class="fch-error" id="agFichaError" role="alert" hidden></div>
     </div>
   </div>
 </div>
+
+<!-- Menú de la fila en las listas (Gestión → Agencias) -->
+<div id="lstMenu" role="menu"></div>
 
 <!-- Modal: nuevo / editar supervisor (Gestión → Supervisores) — js/supervisores.js -->
 <div class="modal-overlay" id="supervisorModalOverlay">

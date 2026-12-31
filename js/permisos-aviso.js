@@ -69,12 +69,9 @@ const BOTONES_CON_PERMISO = [
   ['#btnAnadirFestivosBuscados', 'org_festivos'],
   ['#feApContenido .fe-seg button', 'org_festivos'],
   ['#btnNuevaAgencia', 'config_emails'],
-  ['#listaEmailsAgencias [data-editar-comercial]', 'config_emails'],
-  ['#listaEmailsAgencias [data-editar-grupo]', 'config_emails'],
-  ['#listaEmailsAgencias [data-quitar]', 'config_emails'],
-  ['#listaEmailsAgencias .email-add-row button', 'config_emails'],
-  ['#listaEmailsAgencias [data-dar-baja]', 'config_emails'],
-  ['#listaEmailsAgencias [data-reactivar]', 'config_emails'],
+  // Dar de baja / Reactivar del menú de fila. La ficha sin permiso se abre
+  // en "solo ver" (js/emails.js), así que no necesita aviso.
+  ['#lstMenu [data-ag-permiso]', 'config_emails'],
   ['#listaEmailsFacturacion .email-add-row button', 'config_facturacion'],
   ['#listaEmailsFacturacion [data-quitar-facturacion]', 'config_facturacion'],
   ['#listaEmailsCC .email-add-row button', 'config_cc_transporte'],
@@ -91,7 +88,7 @@ const BOTONES_CON_PERMISO = [
 // Modo LECTURA: mismo selector de botones de acción que ya usa
 // styles.css para atenuarlos (ver regla "body.rol-lectura button...").
 const SELECTOR_BOTONES_LECTURA =
-  'button:not(.dropdown button):not(.toggle-seg-btn):not(.filtros-modal-close):not(.ps-kpi-detalle-btn):not(#btnRefrescarPanelSiniestros):not(.btn-recargar):not([data-view]):not(.fe-tab):not(.fe-nav):not(.fe-kpi):not(.dd-sub-btn):not(#btnBuscarFestivos):not(#btnCerrarBuscarFestivos):not(#btnCancelarBuscarFestivos):not(.fe-bus-chip):not(#btnCerrarFestivo):not(#btnCancelarFestivo):not(#btnCerrarPsModal):not(#btnImprimirPanelSiniestro), .btn:not(#btnCerrarPsModal):not(#btnImprimirPanelSiniestro):not(.fe-nav):not(#btnBuscarFestivos):not(#btnCancelarBuscarFestivos):not(#btnCancelarFestivo), .link-accion, .mini-btn';
+  'button:not(.dropdown button):not(.toggle-seg-btn):not(.filtros-modal-close):not(.ps-kpi-detalle-btn):not(#btnRefrescarPanelSiniestros):not(.btn-recargar):not([data-view]):not(.fe-tab):not(.fe-nav):not(.fe-kpi):not(.dd-sub-btn):not(#btnBuscarFestivos):not(#btnCerrarBuscarFestivos):not(#btnCancelarBuscarFestivos):not(.fe-bus-chip):not(#btnCerrarFestivo):not(#btnCancelarFestivo):not(#btnCerrarPsModal):not(#btnImprimirPanelSiniestro):not(.lst-libre), .btn:not(#btnCerrarPsModal):not(#btnImprimirPanelSiniestro):not(.fe-nav):not(#btnBuscarFestivos):not(#btnCancelarBuscarFestivos):not(#btnCancelarFestivo), .link-accion, .mini-btn';
 
 // Páginas del menú que antes se ocultaban del todo para operadores sin
 // el permiso (Gestión de usuarios, Registro de auditoría): ahora se ven
