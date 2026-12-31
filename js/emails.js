@@ -28,13 +28,14 @@
   let agVistaActual = 'agencias';     // 'agencias' | 'facturacion' | 'cc'
 
   const AG_PESTANAS = [
-    { t: 'Agencias',          vista: 'agencias', estado: 'activas', dest: '' },
+    { t: 'Agencias',          vista: 'agencias', estado: 'activas', dest: '',
+      n: () => agenciasLista.filter(ag => ag.activo !== false).length },
     { t: 'Sin destinatarios', vista: 'agencias', estado: 'activas', dest: 'no', tipo: 'aviso',
       n: () => agenciasLista.filter(ag => ag.activo !== false && !(ag.emails || []).length).length },
     { t: 'De baja',           vista: 'agencias', estado: 'baja',    dest: '',
       n: () => agenciasLista.filter(ag => ag.activo === false).length },
-    { t: 'Facturación',       vista: 'facturacion' },
-    { t: 'CC Transporte',     vista: 'cc' }
+    { t: 'Facturación',       vista: 'facturacion', n: () => listasCorreos.facturacion?.correos?.length },
+    { t: 'CC Transporte',     vista: 'cc',          n: () => listasCorreos.cc?.correos?.length }
   ];
 
   const agEl = (id) => document.getElementById(id);
@@ -44,42 +45,18 @@
     return /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(email);
   }
 
-  // Lista de correos de las pestañas Facturación y CC Transporte
-  // (js/facturacion-config.js y js/cc-config.js). filas: [{ id, email }].
-  function htmlListaCorreos({ titulo, nota, filas, atributoQuitar, idInput, idBoton, placeholder, vacio }) {
-    return `
-      <div class="lst-barra">
-        <h2>${escapeHtml(titulo)}</h2>
-        <span class="lst-hueco"></span>
-        <button type="button" class="lst-acc btn-recargar">Recargar</button>
-        <span class="lst-total">Total <b>${filas.length}</b></span>
-      </div>
-      <div class="lst-nota">
-        <span>${escapeHtml(nota)}</span>
-        <div class="email-add-row">
-          <input type="email" id="${idInput}" placeholder="${escapeHtml(placeholder)}" aria-label="Nuevo correo" autocomplete="off">
-          <button type="button" class="lst-btn" id="${idBoton}">Añadir</button>
-        </div>
-      </div>
-      <div class="lst-tabla"><table>
-        <thead><tr><th>Correo</th><th></th></tr></thead>
-        <tbody>${filas.map(r => `
-          <tr><td>${escapeHtml(r.email)}</td><td class="lst-num"><button type="button" class="lst-link rojo" ${atributoQuitar}="${r.id}" data-email="${escapeHtml(r.email)}">Quitar</button></td></tr>`).join('')
-          || `<tr><td colspan="2" class="lst-vacio">${escapeHtml(vacio)}</td></tr>`}</tbody>
-      </table></div>`;
-  }
-
   function pintarPestanasAgencias() {
     const estado = agEl('agFiltroEstado').value, dest = agEl('agFiltroDest').value;
     agEl('agPestanas').innerHTML = AG_PESTANAS.map((p, i) => {
       const activa = p.vista === agVistaActual && (p.vista !== 'agencias' || (p.estado === estado && p.dest === dest));
-      const n = p.n ? p.n() : 0;
-      return `<button type="button" role="tab" class="lst-libre" data-pestana="${i}" aria-selected="${activa}">${p.t}${n ? `<em class="${p.tipo || ''}">${n}</em>` : ''}</button>`;
+      const n = p.n();   // sin número hasta que esa lista ha cargado
+      return `<button type="button" role="tab" class="lst-libre" data-pestana="${i}" aria-selected="${activa}">${p.t}${n == null ? '' : `<em class="${n ? p.tipo || '' : ''}">${n}</em>`}</button>`;
     }).join('');
     agEl('agFiltros').hidden = agVistaActual !== 'agencias';
     agEl('agCajaAgencias').hidden = agVistaActual !== 'agencias';
-    agEl('listaEmailsFacturacion').hidden = agVistaActual !== 'facturacion';
-    agEl('listaEmailsCC').hidden = agVistaActual !== 'cc';
+    ['facturacion', 'cc'].forEach(v => {
+      agEl(`${v}Filtros`).hidden = agEl(`${v}Caja`).hidden = agVistaActual !== v;
+    });
   }
 
   function limpiarFiltrosAgencias() {
@@ -236,6 +213,189 @@
       await modalAlert('No se pudo reactivar la agencia. Inténtalo de nuevo.', { titulo: 'Error' });
     }
   }
+
+  // ---------------- Listas de correos (Facturación y CC Transporte) ----------------
+  // Las dos funcionan igual que la de Agencias: filtros, "+", buscador, menú
+  // de fila y ficha. Cada una se define en su archivo
+  // (js/facturacion-config.js y js/cc-config.js) con crearListaCorreos({
+  //   vista:    'facturacion' | 'cc'  (la de AG_PESTANAS)
+  //   tabla:    tabla de Supabase (id, email, activo)
+  //   permiso:  clave que hace falta para cambiarla
+  //   titulo, recibe, avisoQuitar: textos
+  // }), que devuelve la función para cargarla.
+
+  const listasCorreos = {};   // vista → { cfg, correos (null hasta que carga), … }
+
+  function crearListaCorreos(cfg) {
+    const zonaFiltros = agEl(`${cfg.vista}Filtros`), caja = agEl(`${cfg.vista}Caja`);
+    zonaFiltros.innerHTML = `
+      <label>Correo<input type="text" data-filtro placeholder="Destinatario" autocomplete="off"></label>
+      <span class="lst-hueco"></span>
+      <button type="button" class="lst-redondo limpiar lst-libre" data-limpiar title="Limpiar los filtros" aria-label="Limpiar los filtros">${agEl('btnAgLimpiar').innerHTML}</button>
+      <button type="button" class="lst-redondo buscar lst-libre" data-buscar title="Buscar" aria-label="Buscar">${agEl('btnAgBuscar').innerHTML}</button>`;
+    caja.innerHTML = `
+      <div class="lst-barra">
+        <button type="button" class="lst-mas" data-permiso="${cfg.permiso}" title="Nuevo destinatario" aria-label="Nuevo destinatario">+</button>
+        <h2>${escapeHtml(cfg.titulo)}</h2>
+        <span class="lst-hueco"></span>
+        <button type="button" class="lst-acc btn-recargar">Recargar</button>
+        <input type="search" class="lst-q" placeholder="Buscar en la lista…" aria-label="Buscar en la lista" autocomplete="off">
+        <span class="lst-total" role="status"></span>
+      </div>
+      <div class="lst-tabla"></div>`;
+    const filtro = zonaFiltros.querySelector('[data-filtro]'), buscador = caja.querySelector('.lst-q');
+    const tabla = caja.querySelector('.lst-tabla'), total = caja.querySelector('.lst-total');
+    const lista = listasCorreos[cfg.vista] = { cfg, correos: null, pintar, limpiar, cargar };
+
+    function pintar() {
+      cerrarMenuFila();
+      pintarPestanasAgencias();
+      const texto = lstNormalizar(filtro.value), palabras = lstNormalizar(buscador.value).split(/\s+/).filter(Boolean);
+      const filtrados = (lista.correos || []).filter(r => lstNormalizar(r.email).includes(texto));
+      const visibles = filtrados.filter(r => palabras.every(p => lstNormalizar(r.email).includes(p)));
+      tabla.innerHTML = `
+        <table>
+          <thead><tr><th class="lst-m"></th><th>Correo</th><th>Qué recibe</th></tr></thead>
+          <tbody>${visibles.map(r => `
+            <tr data-correo="${r.id}">
+              <td class="lst-m"><button type="button" class="lst-menu lst-libre" aria-label="Menú de ${escapeHtml(r.email)}" aria-haspopup="menu" aria-expanded="false"><i></i><i></i><i></i></button></td>
+              <td><button type="button" class="lst-link lst-libre" data-abrir>${escapeHtml(r.email)}</button></td>
+              <td>${escapeHtml(cfg.recibe)}</td>
+            </tr>`).join('')
+            || `<tr><td colspan="3" class="lst-vacio">${lista.correos?.length ? 'No hay correos que coincidan con lo que buscas.' : 'Sin destinatarios configurados.'}</td></tr>`}</tbody>
+        </table>`;
+      total.innerHTML = visibles.length !== filtrados.length ? `<b>${visibles.length}</b> de ${filtrados.length}` : `Total <b>${filtrados.length}</b>`;
+    }
+
+    function limpiar() { filtro.value = ''; buscador.value = ''; }
+
+    async function cargar() {
+      try {
+        const { data, error } = await sb.from(cfg.tabla).select('id, email').eq('activo', true).order('id');
+        if (error) throw error;
+        lista.correos = data || [];
+        pintar();
+      } catch (err) {
+        console.error(`Error cargando ${cfg.titulo}:`, err);
+        lista.correos = null;
+        pintarPestanasAgencias();
+        total.textContent = '';
+        tabla.innerHTML = '<div class="empty"><p style="color:var(--grave);">Error al cargar. Pulsa «Recargar» para volver a intentarlo.</p></div>';
+      }
+    }
+
+    const cargarConVentana = () => conCargaGlobal(cargar);
+    zonaFiltros.querySelector('[data-buscar]').addEventListener('click', cargarConVentana);
+    zonaFiltros.querySelector('[data-limpiar]').addEventListener('click', () => { limpiar(); pintar(); });
+    filtro.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cargarConVentana(); } });
+    buscador.addEventListener('input', pintar);
+    caja.querySelector('.lst-mas').addEventListener('click', () => abrirFichaCorreo(lista, null));
+    caja.querySelector('.btn-recargar').addEventListener('click', e => recargarConGiro(e.currentTarget, cargarConVentana));
+    tabla.addEventListener('scroll', cerrarMenuFila);
+    tabla.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      const r = b && lista.correos?.find(x => String(x.id) === b.closest('tr')?.dataset.correo);
+      if (!r) return;
+      if (!b.classList.contains('lst-menu')) { abrirFichaCorreo(lista, r); return; }
+      abrirMenuFila(b, [
+        { txt: 'Abrir la ficha', ico: 'ficha', hacer: () => abrirFichaCorreo(lista, r) },
+        { txt: 'Quitar', ico: 'borrar', peligro: true, permiso: cfg.permiso, hacer: () => quitarCorreo(lista, r) }
+      ]);
+    });
+    return cargarConVentana;
+  }
+
+  // Ficha de un correo de esas dos listas (alta y modificación).
+  let fichaCorreo = null;   // { lista, r: el correo o null si es nuevo, puede }
+
+  function errorFichaCorreo(texto) {
+    agEl('coError').textContent = texto || '';
+    agEl('coError').hidden = !texto;
+  }
+
+  function abrirFichaCorreo(lista, r) {
+    const puede = tienePermiso(lista.cfg.permiso);
+    fichaCorreo = { lista, r: r || null, puede };
+    agEl('coIniciales').textContent = r ? r.email.slice(0, 2).toUpperCase() : '+';
+    agEl('coSup').textContent = lista.cfg.titulo;
+    agEl('coTitulo').textContent = r ? r.email : 'Nuevo destinatario';
+    agEl('coEmail').value = r?.email || '';
+    agEl('coEmail').disabled = !puede;
+    agEl('coRecibe').textContent = lista.cfg.recibe;
+    agEl('coQuitar').hidden = !puede || !r;
+    agEl('coGuardar').hidden = !puede;
+    errorFichaCorreo('');
+    agEl('correoFichaOverlay').classList.add('show');
+    if (!r) setTimeout(() => agEl('coEmail').focus(), 30);
+  }
+
+  function cerrarFichaCorreo() {
+    fichaCorreo = null;
+    agEl('correoFichaOverlay').classList.remove('show');
+  }
+
+  async function intentarCerrarFichaCorreo() {
+    if (!fichaCorreo || agEl('coGuardar').disabled) return;
+    if (fichaCorreo.puede && agEl('coEmail').value.trim() !== (fichaCorreo.r?.email || '')) {
+      const ok = await modalConfirm('Hay cambios sin guardar en la ficha. Si la cierras, se perderán.',
+        { titulo: 'Cerrar sin guardar', danger: true, textoOk: 'Cerrar sin guardar', textoCancel: 'Seguir editando' });
+      if (!ok) return;
+    }
+    cerrarFichaCorreo();
+  }
+
+  async function guardarFichaCorreo() {
+    if (!fichaCorreo?.puede || agEl('coGuardar').disabled) return;
+    const { lista, r } = fichaCorreo;
+    const email = agEl('coEmail').value.trim();
+    if (r && email === r.email) { cerrarFichaCorreo(); return; }
+    if (!email) return errorFichaCorreo('Escribe el correo.');
+    if (!emailValido(email)) return errorFichaCorreo('Ese correo no parece correcto.');
+    if ((lista.correos || []).some(x => x !== r && x.email.toLowerCase() === email.toLowerCase())) return errorFichaCorreo('Ese correo ya está en la lista.');
+
+    const botones = [agEl('coGuardar'), agEl('coQuitar')];
+    botones.forEach(b => { b.disabled = true; });
+    try {
+      const { error } = r
+        ? await sb.from(lista.cfg.tabla).update({ email }).eq('id', r.id)
+        : await sb.from(lista.cfg.tabla).insert({ email });
+      if (error) throw error;
+      if (typeof registrarAccion === 'function') {
+        registrarAccion('agencias', `${r ? 'Cambiar' : 'Añadir'} destinatario (${lista.cfg.titulo})`, r ? `${r.email} → ${email}` : email);
+      }
+      cerrarFichaCorreo();
+      await conCargaGlobal(lista.cargar);
+    } catch (err) {
+      console.error('Error guardando el correo:', err);
+      errorFichaCorreo('No se pudo guardar ese correo (puede que ya exista).');
+    } finally {
+      botones.forEach(b => { b.disabled = false; });
+    }
+  }
+
+  async function quitarCorreo(lista, r) {
+    const ok = await modalConfirm(`${r.email}\n\n${lista.cfg.avisoQuitar}`,
+      { titulo: 'Quitar destinatario', danger: true, textoOk: 'Quitar' });
+    if (!ok) return;
+    try {
+      const { error } = await sb.from(lista.cfg.tabla).delete().eq('id', r.id);
+      if (error) throw error;
+      if (typeof registrarAccion === 'function') registrarAccion('agencias', `Quitar destinatario (${lista.cfg.titulo})`, r.email);
+      cerrarFichaCorreo();
+      await conCargaGlobal(lista.cargar);
+    } catch (err) {
+      console.error('Error quitando el correo:', err);
+      await modalAlert('No se pudo quitar ese destinatario. Inténtalo de nuevo.', { titulo: 'Error' });
+    }
+  }
+
+  agEl('coCerrar').addEventListener('click', intentarCerrarFichaCorreo);
+  agEl('coGuardar').addEventListener('click', guardarFichaCorreo);
+  agEl('coQuitar').addEventListener('click', () => quitarCorreo(fichaCorreo.lista, fichaCorreo.r));
+  agEl('coEmail').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); guardarFichaCorreo(); } });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && fichaCorreo && !agEl('modalOverlay')?.classList.contains('show')) intentarCerrarFichaCorreo();
+  });
 
   // ---------------- Ficha de agencia (alta y modificación) ----------------
   // Grupo de envío: junta varias agencias (p.ej. "CBL EXTERNO" y "CBL MLG")
@@ -425,8 +585,9 @@
       agEl('agFiltroDest').value = p.dest;
       pintarListaAgencias();
     } else {
-      cerrarMenuFila();
-      pintarPestanasAgencias();
+      listasCorreos[p.vista].limpiar();
+      if (listasCorreos[p.vista].correos) listasCorreos[p.vista].pintar();
+      else pintarPestanasAgencias();
     }
   });
   agEl('listaEmailsAgencias').addEventListener('click', e => {

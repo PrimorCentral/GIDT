@@ -689,8 +689,6 @@
   table.tabla-tiendas th.th-transito{ width:90px; color:var(--ink-soft); }
 
   /* ---------- Emails por agencia ---------- */
-  .email-add-row{ display:flex; gap:8px; }
-  .email-add-row input{ flex:1; }
 
   /* ---------- Incidencias del día ---------- */
   table.tabla-incidencias{ width:100%; border-collapse:collapse; font-size:13px; table-layout:fixed; }
@@ -2188,25 +2186,10 @@ body:not(.perm-config_emails) #btnNuevaAgencia,
   opacity:.5;
 }
 
-/* Sin permiso de "Destinatarios de Facturación" (dentro de la página
-   de Emails, que si comparten página necesita perm-config_emails
-   para verse siquiera) */
-body:not(.perm-config_facturacion) #listaEmailsFacturacion .email-add-row button,
-body:not(.perm-config_facturacion) #listaEmailsFacturacion [data-quitar-facturacion]{
+/* Sin permiso de "Destinatarios de Facturación" / "CC Transporte": igual */
+body:not(.perm-config_facturacion) #facturacionCaja .lst-mas,
+body:not(.perm-config_cc_transporte) #ccCaja .lst-mas{
   opacity:.5;
-}
-body:not(.perm-config_facturacion) #listaEmailsFacturacion .email-add-row input{
-  pointer-events:none !important; opacity:.5;
-}
-
-/* Sin permiso de "CC Transporte" (misma página de Emails, necesita
-   también perm-config_emails para verse siquiera) */
-body:not(.perm-config_cc_transporte) #listaEmailsCC .email-add-row button,
-body:not(.perm-config_cc_transporte) #listaEmailsCC [data-quitar-cc]{
-  opacity:.5;
-}
-body:not(.perm-config_cc_transporte) #listaEmailsCC .email-add-row input{
-  pointer-events:none !important; opacity:.5;
 }
 
 /* Modo LECTURA: deshabilita todos los botones y campos de acción, deja
@@ -2226,7 +2209,6 @@ body.rol-lectura .ps-form-grid select,
 body.rol-lectura .ps-form-grid textarea,
 body.rol-lectura .ps-recogida-fila input,
 body.rol-lectura .ps-recogida-fila select,
-body.rol-lectura .email-add-row input,
 body.rol-lectura .i-motivo-check,
 body.rol-lectura .i-obs,
 body.rol-lectura td.col-motivo .filtro-check,
@@ -4014,9 +3996,6 @@ main:has(#view-config-emails.active), main:has(#view-config-usuarios.active){ pa
 .lst-q{ width:210px; height:28px; padding:0 9px; border:0; border-radius:5px; background:#fff; font:400 13px var(--font-ui); color:#1f2430; }
 .lst-total{ min-width:56px; font-size:13px; font-weight:600; color:#c9cfdb; text-align:right; white-space:nowrap; }
 .lst-total b{ color:#fff; font-weight:700; }
-.lst-nota{ display:flex; align-items:center; flex-wrap:wrap; gap:8px 18px; padding:9px 14px; background:#f1f4f9; border-bottom:1px solid #dde3ec; font-size:13px; color:#333c4d; flex:0 0 auto; }
-.lst-nota .email-add-row{ margin-left:auto; }
-.lst-nota .email-add-row input{ width:260px; height:32px; padding:0 9px; border:1px solid #c9d1dc; border-radius:5px; background:#fff; font:400 13px var(--font-ui); }
 
 .lst-tabla{ flex:1 1 auto; min-height:0; overflow:auto; }
 .lst-tabla table{ width:100%; border-collapse:separate; border-spacing:0; font-size:13px; }
@@ -4034,7 +4013,6 @@ main:has(#view-config-emails.active), main:has(#view-config-usuarios.active){ pa
 .lst-menu:hover, .lst-menu[aria-expanded="true"]{ background:#1a1a2e; }
 .lst-link{ max-width:100%; padding:4px 0; border:0; background:none; overflow:hidden; text-overflow:ellipsis; font:400 13px var(--font-ui); color:#1a6fd1; text-align:left; vertical-align:middle; cursor:pointer; }
 .lst-link:hover{ text-decoration:underline; }
-.lst-link.rojo{ color:#c0271d; }
 .lst-suave{ color:#5b6577; }
 .lst-falta{ font-weight:600; color:#a23b0a; }
 .lst-p{ display:inline-flex; align-items:center; gap:7px; }
@@ -4135,8 +4113,6 @@ main:has(#view-config-emails.active), main:has(#view-config-usuarios.active){ pa
   .lst-redondo{ width:44px; height:44px; }
   .lst-barra{ flex-wrap:wrap; }
   .lst-q{ order:5; width:100%; height:40px; font-size:16px; }
-  .lst-nota .email-add-row{ width:100%; margin-left:0; }
-  .lst-nota .email-add-row input{ width:auto; min-width:0; }
   .fch-head{ padding:16px; flex-wrap:wrap; gap:12px; }
   .fch-ini{ display:none; }
   .fch-body{ padding:16px; }

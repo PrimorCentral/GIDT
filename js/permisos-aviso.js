@@ -73,10 +73,8 @@ const BOTONES_CON_PERMISO = [
   // abren en "solo ver", así que no necesitan aviso.
   ['#lstMenu [data-permiso="config_emails"]', 'config_emails'],
   ['#lstMenu [data-permiso="gestion_usuarios"]', 'gestion_usuarios'],
-  ['#listaEmailsFacturacion .email-add-row button', 'config_facturacion'],
-  ['#listaEmailsFacturacion [data-quitar-facturacion]', 'config_facturacion'],
-  ['#listaEmailsCC .email-add-row button', 'config_cc_transporte'],
-  ['#listaEmailsCC [data-quitar-cc]', 'config_cc_transporte'],
+  ['#facturacionCaja .lst-mas, #lstMenu [data-permiso="config_facturacion"]', 'config_facturacion'],
+  ['#ccCaja .lst-mas, #lstMenu [data-permiso="config_cc_transporte"]', 'config_cc_transporte'],
   ['#contenidoGravedadMotivos .gravedad-btn', 'config_gravedad_motivos'],
   ['#contenidoGravedadMotivos [data-cambiar-nivel]', 'config_gravedad_motivos'],
   ['#btnGuardarGravedadMotivos', 'config_gravedad_motivos'],

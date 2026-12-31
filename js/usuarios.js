@@ -46,7 +46,7 @@
   // Intro) y el buscador de la barra, al escribir.
 
   const US_PESTANAS = [
-    { t: 'Usuarios',        rol: '',         estado: '' },
+    { t: 'Usuarios',        rol: '',         estado: '', n: () => true },
     { t: 'Administradores', rol: 'admin',    estado: '', n: u => u.rol === 'admin' },
     { t: 'Operadores',      rol: 'operador', estado: '', n: u => u.rol === 'operador' },
     { t: 'Lectura',         rol: 'lectura',  estado: '', n: u => u.rol === 'lectura' },
@@ -63,8 +63,8 @@
     const rol = usEl('usFiltroRol').value, permiso = usEl('usFiltroPermiso').value, estado = usEl('usFiltroEstado').value;
 
     usEl('usPestanas').innerHTML = US_PESTANAS.map((p, i) => {
-      const n = p.n ? usuariosCache.filter(p.n).length : 0;
-      return `<button type="button" role="tab" class="lst-libre" data-pestana="${i}" aria-selected="${p.rol === rol && p.estado === estado}">${p.t}${n ? `<em>${n}</em>` : ''}</button>`;
+      const n = usuariosCache.filter(p.n).length;
+      return `<button type="button" role="tab" class="lst-libre" data-pestana="${i}" aria-selected="${p.rol === rol && p.estado === estado}">${p.t}<em>${n}</em></button>`;
     }).join('');
 
     const filtrados = usuariosCache.filter(u =>

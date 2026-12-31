@@ -1096,6 +1096,9 @@
           <button type="button" class="lst-redondo buscar lst-libre" id="btnAgBuscar" title="Buscar" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
         </div>
 
+        <div class="lst-filtros" id="facturacionFiltros" hidden></div>
+        <div class="lst-filtros" id="ccFiltros" hidden></div>
+
         <div class="lst-tabs" id="agPestanas" role="tablist"></div>
 
         <div class="lst-caja" id="agCajaAgencias">
@@ -1110,10 +1113,10 @@
           <div class="lst-tabla" id="listaEmailsAgencias"></div>
         </div>
 
-        <!-- Destinatarios de Facturación (js/facturacion-config.js) -->
-        <div class="lst-caja" id="listaEmailsFacturacion" hidden></div>
-        <!-- CC Transporte (js/cc-config.js) -->
-        <div class="lst-caja" id="listaEmailsCC" hidden></div>
+        <!-- Destinatarios de Facturación (js/facturacion-config.js) y CC
+             Transporte (js/cc-config.js): las rellena js/emails.js -->
+        <div class="lst-caja" id="facturacionCaja" hidden></div>
+        <div class="lst-caja" id="ccCaja" hidden></div>
       </div>
     </section>
 
@@ -2824,6 +2827,32 @@
         <div class="fch-fijo" id="agFichaTiendas"></div>
       </div>
       <div class="fch-error" id="agFichaError" role="alert" hidden></div>
+    </div>
+  </div>
+</div>
+
+<!-- Ficha de un correo de Facturación o CC Transporte (Gestión → Agencias) — js/emails.js -->
+<div class="modal-overlay fch-overlay" id="correoFichaOverlay">
+  <div class="fch" role="dialog" aria-modal="true" aria-labelledby="coTitulo">
+    <div class="fch-head">
+      <div class="fch-ini" id="coIniciales" aria-hidden="true"></div>
+      <div class="fch-tit">
+        <div class="fch-sup" id="coSup"></div>
+        <h2 id="coTitulo"></h2>
+      </div>
+      <div class="fch-acciones">
+        <button type="button" class="fch-btn baja" id="coQuitar" title="Quitar" aria-label="Quitar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></svg></button>
+        <button type="button" class="fch-btn guardar" id="coGuardar" title="Guardar" aria-label="Guardar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+        <button type="button" class="fch-btn lst-libre" id="coCerrar" title="Cerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+    <div class="fch-body">
+      <label class="fch-campo"><span>Correo</span><input type="text" id="coEmail" inputmode="email" placeholder="nombre@primor.eu" autocomplete="off"></label>
+      <div>
+        <div class="fch-lbl">Qué recibe</div>
+        <div class="fch-fijo" id="coRecibe" style="height:auto; min-height:42px; padding:10px 12px;"></div>
+      </div>
+      <div class="fch-error" id="coError" role="alert" hidden></div>
     </div>
   </div>
 </div>
