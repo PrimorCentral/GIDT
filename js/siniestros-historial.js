@@ -602,7 +602,7 @@
 
           // Si el siniestro asociado ya se ha enviado a la agencia, no se
           // puede borrar la incidencia desde aquí (se perdería el rastro de
-          // algo ya reclamado): hay que borrarlo desde el Panel siniestros,
+          // algo ya reclamado): hay que anularlo desde el Panel siniestros,
           // que es quien se encarga de arrastrar también esta incidencia.
           let haySiniestro = false;
           try {
@@ -610,7 +610,7 @@
               .select('id, estado').eq('incidencia_id', inc.id).maybeSingle();
             if (sinExistente?.estado === 'ENVIADO') {
               await modalAlert(
-                'Este siniestro ya se ha enviado a la agencia. Para eliminarlo, hazlo desde el Panel siniestros.',
+                'Este siniestro ya se ha enviado a la agencia. Para anularlo, hazlo desde el Panel siniestros.',
                 { titulo: 'No se puede eliminar' }
               );
               return;

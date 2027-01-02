@@ -261,7 +261,7 @@
       try {
         const { data: sinExistente } = await sb.from('siniestros').select('id, estado').eq('incidencia_id', existente.id).maybeSingle();
         if (sinExistente?.estado === 'ENVIADO') {
-          await modalAlert('Este siniestro ya se ha enviado a la agencia. Para eliminarlo, hazlo desde el Panel siniestros.', { titulo: 'No se puede modificar' });
+          await modalAlert('Este siniestro ya se ha enviado a la agencia. Para anularlo, hazlo desde el Panel siniestros.', { titulo: 'No se puede modificar' });
           const motivosPrevios = existente.motivo || [];
           tr.querySelectorAll('.i-motivo-check').forEach(cb => { cb.checked = motivosPrevios.includes(cb.value); });
           const hayMotivoPrevio = motivosPrevios.length > 0;

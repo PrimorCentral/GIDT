@@ -143,7 +143,8 @@ async function psBorrarFilaPanelSinEnviar({ siniestroId = null, incidenciaId = n
     }
     if (!id) return;
     const { error } = await sb.from('panel_siniestros').delete()
-      .eq('siniestro_id', id).eq('correo_enviado', false).is('envio_omitido_en', null);
+      .eq('siniestro_id', id).eq('correo_enviado', false).is('envio_omitido_en', null)
+      .neq('estado', 'ANULADO'); // un anulado se conserva siempre
     if (error) console.error('No se pudo quitar del panel el siniestro sin enviar:', error);
     else if (panelCargado) cargarPanelSiniestros();
   } catch (err) {
@@ -830,6 +831,7 @@ async function abrirModalPanelSiniestro(id) {
   pintarJustificanteModal(s);
   pintarBloqueEnvioAgencia(s);
   renderSeguimientoPanel(s);
+  psPintarBotonAnular(s);
   psBaseForm = psCamposFormularioPanel();
   actualizarBotonGuardarPanel();
 
@@ -1711,7 +1713,9 @@ const PS_MOTIVOS_TXT = { ROTURA: 'ROTURA CONFIRMADA', FALTAS: 'FALTAS', 'FALTAS 
 // varios siniestros del panel. Devuelve null si se cancela, o
 // { avisar, quitar } con lo que se haya marcado.
 //   opciones.mensaje / titulo / textoOk: para usarlo desde Importar cobros.
-async function psPreguntarAnulacion(lista, { mensaje, titulo = 'Anular siniestro', textoOk = '🚫 Anular' } = {}) {
+//   opciones.otrosCambios: avisa de que también se guarda lo demás que se
+//   haya cambiado en el detalle.
+async function psPreguntarAnulacion(lista, { mensaje, otrosCambios = false, titulo = 'Anular siniestro', textoOk = '🚫 Anular' } = {}) {
   const conCorreo = lista.filter(s => s.correo_enviado);
   const conIncidencia = lista.filter(s => s.siniestro_id || s.incidencia_id);
   const uno = lista.length === 1 ? lista[0] : null;
@@ -1728,14 +1732,15 @@ async function psPreguntarAnulacion(lista, { mensaje, titulo = 'Anular siniestro
   if (conIncidencia.length) {
     opciones.push({
       id: 'quitar',
-      titulo: '📋 Quitar los motivos del informe',
+      titulo: '📋 Quitar la incidencia del informe',
+      marcada: false,
       detalle: uno
-        ? `En el informe del ${psFormatearFecha(uno.fecha)} se quita ${PS_MOTIVOS_TXT[uno.tipo] || 'ROTURA CONFIRMADA / FALTAS'} de ${uno.tienda_nombre || 'la tienda'}. Si tiene otros motivos, se mantienen con sus observaciones.`
-        : `En los informes de esos días se quitan ROTURA CONFIRMADA / FALTAS de ${conIncidencia.length === 1 ? 'su tienda' : `las ${conIncidencia.length} tiendas`}. Si tienen otros motivos, se mantienen con sus observaciones.`
+        ? `En el informe del ${psFormatearFecha(uno.fecha)} se quita ${PS_MOTIVOS_TXT[uno.tipo] || 'ROTURA CONFIRMADA / FALTAS'} de ${uno.tienda_nombre || 'la tienda'}. Si tiene otros motivos, se mantienen con sus observaciones. Si no lo marcas, la incidencia se queda como está.`
+        : `En los informes de esos días se quitan ROTURA CONFIRMADA / FALTAS de ${conIncidencia.length === 1 ? 'su tienda' : `las ${conIncidencia.length} tiendas`}. Si tienen otros motivos, se mantienen con sus observaciones. Si no lo marcas, las incidencias se quedan como están.`
     });
   }
   const texto = mensaje || (uno
-    ? `El siniestro Nº ${uno.id} (${[uno.agencia_nombre, uno.tienda_nombre].filter(Boolean).join(' · ') || 'sin agencia'}) pasará a ANULADO y no se cobrará.${opciones.length ? ' Marca qué más quieres hacer:' : ''}`
+    ? `El siniestro Nº ${uno.id} (${[uno.agencia_nombre, uno.tienda_nombre].filter(Boolean).join(' · ') || 'sin agencia'}) pasará a ANULADO y no se cobrará. No se borra: se conserva con sus fotos, documentos y seguimiento.${otrosCambios ? ' También se guardarán los demás cambios que has hecho en esta ventana.' : ''}${opciones.length ? ' Marca qué más quieres hacer:' : ''}`
     : `${lista.length} siniestros pasarán a ANULADO y no se cobrarán.${opciones.length ? ' Marca qué más quieres hacer:' : ''}`);
   const res = await modalConfirmOpciones(texto, opciones, { titulo, icono: '🚫', danger: true, textoOk });
   if (!res) return null;
@@ -1806,7 +1811,7 @@ async function psRefrescarTrasAnulacion() {
   }
 }
 
-async function guardarCamposPanelAhora() {
+async function guardarCamposPanelAhora({ otrosCambios = false } = {}) {
   if (!panelActivoId || !hayCambiosSinGuardarPanel()) return;
   const id = panelActivoId;
   const s = psSiniestroPorId(id);
@@ -1833,12 +1838,20 @@ async function guardarCamposPanelAhora() {
     datos.anulado_en = meta.anulado_en; datos.anulado_por = meta.anulado_por;
   }
 
+  // Anular pide el mismo permiso desde Estado que con el botón Anular.
+  const pasaAAnulado = s && cambiados.includes('estado') && formulario.estado === 'ANULADO' && (psBaseDb?.estado || s.estado) !== 'ANULADO';
+  if (pasaAAnulado && !tienePermiso('borrar')) {
+    psCambiarEstadoFormulario(psBaseForm?.estado || 'PDTE COBRO');
+    mostrarModalSinPermiso();
+    return;
+  }
+
   // Al pasar a ANULADO: se pregunta si avisar a la agencia y si quitar los
   // motivos del informe. Si se cancela, no se guarda nada.
   let accionesAnular = null;
-  if (s && cambiados.includes('estado') && formulario.estado === 'ANULADO' && (psBaseDb?.estado || s.estado) !== 'ANULADO') {
+  if (pasaAAnulado) {
     if (s.correo_enviado && !(await psPlantillasNuevasCargadas())) return;
-    accionesAnular = await psPreguntarAnulacion([s]);
+    accionesAnular = await psPreguntarAnulacion([s], { otrosCambios });
     if (!accionesAnular) return;
   }
 
@@ -1875,9 +1888,13 @@ async function guardarCamposPanelAhora() {
         psBaseForm = psCamposFormularioPanel();
         document.getElementById('psActualizadoTexto').textContent = psTextoUltimaModificacion(usuarioActual, ahora);
         renderSeguimientoPanel(s);
+        psPintarBotonAnular(s);
       }
     }
     if (accionesAnular && s) {
+      if (typeof registrarAccion === 'function') {
+        registrarAccion('siniestros', 'Anular siniestro', `${psDetalleAuditoria(s)}${s.fecha ? ' — ' + psFormatearFecha(s.fecha) : ''} — ${accionesAnular.quitar ? 'incidencia quitada del informe' : 'incidencia mantenida en el informe'}`);
+      }
       const hayAlgo = accionesAnular.avisar || accionesAnular.quitar;
       if (hayAlgo) {
         document.getElementById('cargandoEnvioTexto').textContent = accionesAnular.avisar ? 'ENVIANDO ANULACIÓN A AGENCIA' : 'ANULANDO SINIESTRO';
@@ -1897,7 +1914,7 @@ async function guardarCamposPanelAhora() {
     }
     renderPanelSiniestros();
     renderPanelKpis();
-    if (typeof mostrarToast === 'function') mostrarToast(`Siniestro Nº ${id} guardado`, { posicion: 'abajo' });
+    if (typeof mostrarToast === 'function') mostrarToast(accionesAnular ? `Siniestro Nº ${id} anulado` : `Siniestro Nº ${id} guardado`, { posicion: 'abajo' });
   } catch (err) {
     console.error('Error guardando cambios del panel:', err);
     await modalAlert('No se pudieron guardar los cambios. Inténtalo de nuevo.', { titulo: 'Error al guardar' });
@@ -1907,7 +1924,7 @@ async function guardarCamposPanelAhora() {
   }
 }
 
-document.getElementById('btnGuardarPsModal')?.addEventListener('click', guardarCamposPanelAhora);
+document.getElementById('btnGuardarPsModal')?.addEventListener('click', () => guardarCamposPanelAhora());
 
 ['psOrigen', 'psRecogida'].forEach(id => {
   document.getElementById(id)?.addEventListener('change', actualizarBotonGuardarPanel);
@@ -1990,27 +2007,6 @@ document.getElementById('psRecogidaEstado')?.addEventListener('change', (e) => {
     document.getElementById('psJustificanteInput').click();
   }
 });
-
-// Borra un archivo del storage detectando el bucket a partir de su propia
-// URL pública (…/object/public/{bucket}/{path}). Es un "best effort": si no
-// se puede borrar no bloqueamos al usuario, solo queda en el log.
-async function borrarDeStoragePorUrlGenerico(url) {
-  if (!url) return;
-  try {
-    const marcador = '/object/public/';
-    const idx = url.indexOf(marcador);
-    if (idx === -1) return;
-    const resto = url.slice(idx + marcador.length); // "{bucket}/{resto-del-path}"
-    const barra = resto.indexOf('/');
-    if (barra === -1) return;
-    const bucket = decodeURIComponent(resto.slice(0, barra));
-    const path = decodeURIComponent(resto.slice(barra + 1));
-    const { error } = await sb.storage.from(bucket).remove([path]);
-    if (error) console.error(`No se pudo borrar del storage (${bucket}/${path}):`, error);
-  } catch (err) {
-    console.error('Error borrando archivo del storage:', err);
-  }
-}
 
 function cerrarModalPanelSiniestroForzado() {
   document.getElementById('psModalOverlay').classList.remove('show');
@@ -2203,61 +2199,39 @@ async function quitarMotivosSiniestroDeIncidencia(incidenciaId) {
   }
 }
 
-async function eliminarPanelSiniestro() {
-  if (!panelActivoId) return;
-  const s = psSiniestroPorId(panelActivoId);
-
-  const ok = await modalConfirm(
-    'Se borrará todo lo relacionado con este siniestro: fotos, factura, albarán y el registro original de "Siniestros del día". En la incidencia del informe del día en que se creó (aunque no sea hoy) solo se quitarán los motivos del siniestro (ROTURA CONFIRMADA / FALTAS); si tenía otros motivos, la incidencia se mantiene con ellos y con sus observaciones. Esta acción no se puede deshacer.',
-    { titulo: 'CONFIRMAR BORRAR SINIESTRO', danger: true, textoOk: 'Sí, borrar definitivamente' }
-  );
-  if (!ok) return;
-
+// Botón 🚫 Anular del detalle. Un siniestro no se borra nunca: pasa a
+// ANULADO y se conserva con su Nº, fotos, documentos y seguimiento. Hace lo
+// mismo que elegir ANULADO en Estado y pulsar Guardar (mismo aviso, con las
+// casillas de avisar a la agencia y de quitar la incidencia).
+let psAnulando = false;
+async function anularPanelSiniestro() {
+  if (!panelActivoId || psAnulando) return;
+  const id = panelActivoId;
+  const sel = document.getElementById('psEstado');
+  const estadoAntes = sel.value;
+  const otrosCambios = Object.entries(psCamposFormularioPanel())
+    .some(([k, v]) => k !== 'estado' && JSON.stringify(v) !== JSON.stringify(psBaseForm?.[k]));
+  psAnulando = true;
   try {
-    // Reunimos todas las URLs de archivos a borrar del storage: las del
-    // panel (fotos, factura, albarán) y, si hay un siniestro original
-    // enlazado, también las suyas propias (por si se le añadieron fotos
-    // después de haberse creado la fila del panel).
-    const urls = [...(s?.fotos || [])];
-    if (s?.factura_url) urls.push(s.factura_url);
-    if (s?.albaran_url) urls.push(s.albaran_url);
-    if (s?.justificante_recogida_url) urls.push(s.justificante_recogida_url);
-
-    if (s?.siniestro_id) {
-      const { data: sinOriginal } = await sb.from('siniestros').select('fotos, incidencia_id').eq('id', s.siniestro_id).maybeSingle();
-      (sinOriginal?.fotos || []).forEach(u => { if (!urls.includes(u)) urls.push(u); });
-
-      await Promise.all(urls.map(borrarDeStoragePorUrlGenerico));
-
-      // Se borra el siniestro de verdad y, en la incidencia del informe del
-      // día en que se creó (esté hoy o en cualquier otro día), se quitan
-      // solo los motivos del siniestro (ROTURA CONFIRMADA / FALTAS y su
-      // submotivo). Si le quedan otros motivos, la incidencia se mantiene
-      // con ellos y con sus observaciones; si no le queda ninguno, se borra
-      // entera.
-      const { error: eSin } = await sb.from('siniestros').delete().eq('id', s.siniestro_id);
-      if (eSin) console.error('No se pudo borrar el siniestro original:', eSin);
-
-      if (sinOriginal?.incidencia_id) {
-        await quitarMotivosSiniestroDeIncidencia(sinOriginal.incidencia_id);
-      }
-    } else {
-      await Promise.all(urls.map(borrarDeStoragePorUrlGenerico));
-    }
-
-    const { error } = await sb.from('panel_siniestros').delete().eq('id', panelActivoId);
-    if (error) throw error;
-
-    if (typeof registrarAccion === 'function') {
-      registrarAccion('siniestros', 'Borrar siniestro', `${psDetalleAuditoria(s)}${s?.fecha ? ' — ' + psFormatearFecha(s.fecha) : ''}`);
-    }
-
-    cerrarModalPanelSiniestroForzado();
-    await cargarPanelSiniestros();
-  } catch (err) {
-    console.error('Error eliminando siniestro:', err);
-    await modalAlert('No se pudo eliminar el siniestro.', { titulo: 'Error' });
+    psCambiarEstadoFormulario('ANULADO');
+    await guardarCamposPanelAhora({ otrosCambios });
+  } finally {
+    psAnulando = false;
+    // Si se ha cancelado o no se ha podido guardar, Estado vuelve a como estaba.
+    if (panelActivoId === id && psBaseDb?.estado !== 'ANULADO' && sel.value === 'ANULADO') psCambiarEstadoFormulario(estadoAntes);
   }
+}
+
+function psCambiarEstadoFormulario(valor) {
+  const sel = document.getElementById('psEstado');
+  sel.value = valor;
+  sel.dispatchEvent(new Event('change'));
+}
+
+// El botón Anular no sale si el siniestro ya está anulado.
+function psPintarBotonAnular(s) {
+  const btn = document.getElementById('btnBorrarPanelSiniestro');
+  if (btn) btn.style.display = s?.estado === 'ANULADO' ? 'none' : '';
 }
 
 // ---------------- Fotos (carpeta) ----------------
@@ -2901,9 +2875,9 @@ async function registrarFacturacionOmitida(s) {
 // ---------------- Enganche de eventos generales ----------------
 
 document.getElementById('btnCerrarPsModal')?.addEventListener('click', cerrarModalPanelSiniestro);
-// El modal ya no se cierra al hacer clic fuera (solo con la X o Eliminar),
+// El modal ya no se cierra al hacer clic fuera (solo con Cerrar),
 // para evitar cerrarlo sin querer con cambios a medio escribir.
-document.getElementById('btnBorrarPanelSiniestro')?.addEventListener('click', eliminarPanelSiniestro);
+document.getElementById('btnBorrarPanelSiniestro')?.addEventListener('click', anularPanelSiniestro);
 
 // Cada vez que se entra en la pestaña se recarga desde la base de datos,
 // para que el Panel siempre muestre los datos más recientes (por ejemplo,
