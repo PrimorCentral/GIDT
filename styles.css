@@ -1921,6 +1921,15 @@ table.tabla-panel-siniestros td:nth-child(n+8){ text-align:center; }
 .deslizar.hecho .deslizar-texto{ animation:none; background:none; color:#fff; padding-left:0; }
 .deslizar.hecho .deslizar-tirador{ background:#fff; color:var(--ok); box-shadow:none; cursor:default; }
 .deslizar-pie{ justify-content:center; margin-top:12px; }
+/* En rojo (anular un siniestro) */
+.deslizar.danger{ background:#fff; border-color:#F2B8AC; }
+.deslizar.danger .deslizar-relleno{ background:#FAD3CB; }
+.deslizar.danger .deslizar-texto{ font-size:14.5px; background-image:linear-gradient(90deg, var(--grave) 0%, var(--grave) 40%, #F3B3A6 50%, var(--grave) 60%, var(--grave) 100%); }
+.deslizar.danger .deslizar-tirador{ background:var(--grave); color:#fff; box-shadow:0 3px 10px -3px rgba(209,43,13,.7); }
+.deslizar.danger .deslizar-tirador:focus-visible{ box-shadow:0 0 0 3px rgba(209,43,13,.35); }
+.deslizar.danger.hecho{ background:var(--grave); border-color:var(--grave); }
+.deslizar.danger.hecho .deslizar-texto{ background:none; }
+.deslizar.danger.hecho .deslizar-tirador{ background:#fff; color:var(--grave); box-shadow:none; }
 
 .ps-modal-meta{
   display:flex; flex-direction:column; gap:6px; margin-top:12px;
@@ -3714,9 +3723,13 @@ button.ic-kpi.sel{ border-color:var(--accent); }
 
 /* ===== Modal con preguntas Sí / No (modalConfirmOpciones, ui-modal.js) ===== */
 .modal-box.modal-box-opciones{ max-width:540px; padding:24px 26px 22px; }
+.modal-box.modal-box-opciones{ position:relative; }
+.modal-opciones-cerrar{ position:absolute; right:16px; top:16px; }
+.modal-box-opciones:has(.modal-opciones-cerrar) .modal-title{ padding-right:36px; }
 .modal-box-opciones .modal-icon{ float:left; font-size:26px; margin:0 12px 0 0; }
 .modal-box-opciones .modal-title{ font-size:20px; line-height:26px; margin:0 0 10px; }
 .modal-box-opciones .modal-message{ clear:both; font-size:14.5px; color:var(--ink); margin:0; }
+@media (max-width:480px){ .modal-box-opciones .modal-title{ font-size:17px; } .modal-box-opciones .modal-icon{ font-size:22px; margin-right:9px; } .modal-box-opciones:has(.modal-opciones-cerrar) .modal-title{ padding-right:20px; } }
 .modal-opciones{ display:flex; flex-direction:column; gap:10px; margin:18px 0 22px; text-align:left; }
 .modal-opcion{ padding:14px 16px; border:1px solid var(--border); border-radius:12px; background:#fff; }
 .modal-opcion-fila{ display:flex; align-items:center; justify-content:space-between; gap:14px; }

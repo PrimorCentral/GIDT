@@ -1483,80 +1483,27 @@ document.getElementById('btnPsOmitirEnvio')?.addEventListener('click', () => {
 // Devuelve una promesa con true (confirmado) o false (cancelado).
 function modalDeslizarConfirmar(mensaje, { titulo = 'Confirmar', icono = '', textoDeslizar = 'Desliza para confirmar', textoHecho = 'Hecho' } = {}) {
   const overlay = document.getElementById('deslizarOverlay');
-  const pista = document.getElementById('deslizarPista');
-  const tirador = document.getElementById('deslizarTirador');
-  const relleno = document.getElementById('deslizarRelleno');
-  const texto = document.getElementById('deslizarTexto');
   const btnCancelar = document.getElementById('deslizarCancelar');
-  const MARGEN = 4;
-
   document.getElementById('deslizarIcono').textContent = icono;
   document.getElementById('deslizarIcono').style.display = icono ? '' : 'none';
   document.getElementById('deslizarTitulo').textContent = titulo;
   document.getElementById('deslizarMensaje').textContent = mensaje;
-  texto.textContent = textoDeslizar;
-  tirador.textContent = '›';
-  pista.classList.remove('hecho', 'arrastrando', 'volviendo');
 
   return new Promise(resolve => {
-    let x0 = 0, pos = 0, arrastrando = false, terminado = false;
-    const max = () => pista.clientWidth - tirador.offsetWidth - MARGEN * 2;
-    const pintar = p => {
-      tirador.style.left = (MARGEN + p) + 'px';
-      relleno.style.width = (p + tirador.offsetWidth + MARGEN * 2) + 'px';
-    };
-
-    function cerrar(resultado, retardo = 0) {
-      terminado = true;
-      tirador.removeEventListener('pointerdown', onDown);
-      tirador.removeEventListener('pointermove', onMove);
-      tirador.removeEventListener('pointerup', onUp);
-      tirador.removeEventListener('pointercancel', onUp);
-      tirador.removeEventListener('keydown', onKey);
+    const cerrar = (resultado) => {
+      desactivar();
       btnCancelar.removeEventListener('click', onCancelar);
-      setTimeout(() => { overlay.classList.remove('show'); resolve(resultado); }, retardo);
-    }
-    function confirmar() {
-      pos = max(); pintar(pos);
-      pista.classList.add('hecho');
-      tirador.textContent = '✓';
-      texto.textContent = textoHecho;
-      cerrar(true, 450);
-    }
-    function onDown(e) {
-      if (terminado) return;
-      arrastrando = true; x0 = e.clientX - pos;
-      pista.classList.add('arrastrando'); pista.classList.remove('volviendo');
-      tirador.setPointerCapture(e.pointerId);
-    }
-    function onMove(e) {
-      if (!arrastrando) return;
-      pos = Math.max(0, Math.min(max(), e.clientX - x0));
-      pintar(pos);
-    }
-    function onUp() {
-      if (!arrastrando) return;
-      arrastrando = false; pista.classList.remove('arrastrando');
-      if (pos >= max() * 0.92) confirmar();
-      else { pista.classList.add('volviendo'); pos = 0; pintar(0); }
-    }
-    function onKey(e) {
-      if (terminado) return;
-      if (e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); confirmar(); }
-      if (e.key === 'Escape') { e.preventDefault(); cerrar(false); }
-    }
-    function onCancelar() { if (!terminado) cerrar(false); }
-
-    tirador.addEventListener('pointerdown', onDown);
-    tirador.addEventListener('pointermove', onMove);
-    tirador.addEventListener('pointerup', onUp);
-    tirador.addEventListener('pointercancel', onUp);
-    tirador.addEventListener('keydown', onKey);
+      overlay.classList.remove('show');
+      resolve(resultado);
+    };
+    const onCancelar = () => { if (!pista.classList.contains('hecho')) cerrar(false); };
+    const pista = document.getElementById('deslizarPista');
     btnCancelar.addEventListener('click', onCancelar);
-
     overlay.classList.add('show');
-    pintar(0);
-    tirador.focus();
+    const desactivar = activarDeslizador(pista, {
+      textoDeslizar, textoHecho, alConfirmar: () => cerrar(true), alCancelar: onCancelar
+    });
+    pista.querySelector('.deslizar-tirador').focus();
   });
 }
 
@@ -1715,7 +1662,7 @@ const PS_MOTIVOS_TXT = { ROTURA: 'ROTURA CONFIRMADA', FALTAS: 'FALTAS', 'FALTAS 
 //   opciones.mensaje / titulo / textoOk: para usarlo desde Importar cobros.
 //   opciones.otrosCambios: avisa de que también se guarda lo demás que se
 //   haya cambiado en el detalle.
-async function psPreguntarAnulacion(lista, { mensaje, otrosCambios = false, titulo, textoOk = 'Anular siniestro' } = {}) {
+async function psPreguntarAnulacion(lista, { mensaje, otrosCambios = false, titulo, textoOk } = {}) {
   const conCorreo = lista.filter(s => s.correo_enviado);
   const conIncidencia = lista.filter(s => s.siniestro_id || s.incidencia_id);
   const uno = lista.length === 1 ? lista[0] : null;
@@ -1748,7 +1695,9 @@ async function psPreguntarAnulacion(lista, { mensaje, otrosCambios = false, titu
   const texto = mensaje || (uno
     ? `${[uno.agencia_nombre, uno.tienda_nombre, psFormatearFecha(uno.fecha)].filter(Boolean).join(' · ')}\n\nNo se cobrará, pero no se borra: se conserva con sus fotos, documentos y seguimiento.${otrosCambios ? '\nTambién se guardarán los demás cambios que has hecho en esta ventana.' : ''}`
     : `${lista.length} siniestros pasarán a ANULADO y no se cobrarán.`);
-  const res = await modalConfirmOpciones(texto, opciones, { titulo: titulo || (uno ? `Anular siniestro Nº ${uno.id}` : 'Anular siniestros'), icono: '🚫', danger: true, textoOk });
+  const res = await modalConfirmOpciones(texto, opciones, { titulo: titulo || (uno ? `Anular siniestro Nº ${uno.id}` : 'Anular siniestros'), icono: '🚫', danger: true,
+    // Al anular se confirma deslizando; con textoOk (Importar cobros), con un botón.
+    ...(textoOk ? { textoOk } : { textoDeslizar: 'Desliza para anular', textoHecho: 'Anulando…' }) });
   if (!res) return null;
   return { avisar: !!res.avisar, quitar: !!res.quitar };
 }

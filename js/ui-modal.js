@@ -98,13 +98,72 @@
     });
   }
 
+  // Pone en marcha una pista de "deslizar para confirmar" (clases .deslizar*):
+  // se arrastra el tirador hasta el final; si se suelta antes, vuelve al
+  // principio. Con el teclado: Intro o → sobre el tirador confirma.
+  // Devuelve una función para desactivarla.
+  function activarDeslizador(pista, { textoDeslizar = 'Desliza para confirmar', textoHecho = 'Hecho', alConfirmar, alCancelar } = {}) {
+    const tirador = pista.querySelector('.deslizar-tirador');
+    const relleno = pista.querySelector('.deslizar-relleno');
+    const texto = pista.querySelector('.deslizar-texto');
+    const MARGEN = 4;
+    let x0 = 0, pos = 0, arrastrando = false, terminado = false;
+
+    texto.textContent = textoDeslizar;
+    tirador.textContent = '›';
+    tirador.setAttribute('aria-label', textoDeslizar);
+    pista.classList.remove('hecho', 'arrastrando', 'volviendo');
+
+    const max = () => pista.clientWidth - tirador.offsetWidth - MARGEN * 2;
+    const pintar = p => {
+      tirador.style.left = (MARGEN + p) + 'px';
+      relleno.style.width = (p + tirador.offsetWidth + MARGEN * 2) + 'px';
+    };
+    function confirmar() {
+      terminado = true;
+      pos = max(); pintar(pos);
+      pista.classList.add('hecho');
+      tirador.textContent = '✓';
+      texto.textContent = textoHecho;
+      setTimeout(alConfirmar, 450);
+    }
+    function onDown(e) {
+      if (terminado) return;
+      arrastrando = true; x0 = e.clientX - pos;
+      pista.classList.add('arrastrando'); pista.classList.remove('volviendo');
+      tirador.setPointerCapture(e.pointerId);
+    }
+    function onMove(e) {
+      if (!arrastrando) return;
+      pos = Math.max(0, Math.min(max(), e.clientX - x0));
+      pintar(pos);
+    }
+    function onUp(e) {
+      if (!arrastrando) return;
+      arrastrando = false; pista.classList.remove('arrastrando');
+      if (e.type === 'pointerup' && pos >= max() * 0.92) confirmar();
+      else { pista.classList.add('volviendo'); pos = 0; pintar(0); }
+    }
+    function onKey(e) {
+      if (terminado) return;
+      if (e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); confirmar(); }
+      if (e.key === 'Escape' && alCancelar) { e.preventDefault(); alCancelar(); }
+    }
+    const eventos = { pointerdown: onDown, pointermove: onMove, pointerup: onUp, pointercancel: onUp, keydown: onKey };
+    Object.entries(eventos).forEach(([ev, fn]) => tirador.addEventListener(ev, fn));
+    pintar(0);
+    return () => Object.entries(eventos).forEach(([ev, fn]) => tirador.removeEventListener(ev, fn));
+  }
+
   // Como modalConfirm, pero con preguntas de Sí / No debajo del mensaje para
   // elegir qué más hacer (p. ej. al anular un siniestro: "¿Avisar a la
   // agencia?" y "¿Quitar la incidencia del informe?").
   //   opciones: [{ id, titulo, detalleSi, detalleNo, marcada = true }]
   // Debajo de cada pregunta se explica qué pasa con la respuesta elegida.
+  // Con textoDeslizar, en vez de los botones hay que deslizar para confirmar
+  // y se cancela con la ✕.
   // Devuelve null si se cancela, o un objeto { [id]: true/false } si se acepta.
-  function modalConfirmOpciones(mensaje, opciones = [], { titulo = 'Confirmar', danger = false, textoOk = 'Aceptar', textoCancel = 'Cancelar', icono = '' } = {}) {
+  function modalConfirmOpciones(mensaje, opciones = [], { titulo = 'Confirmar', danger = false, textoOk = 'Aceptar', textoCancel = 'Cancelar', icono = '', textoDeslizar = '', textoHecho = 'Hecho' } = {}) {
     return new Promise(resolve => {
       modalIconEl.style.display = icono ? '' : 'none';
       modalIconEl.textContent = icono;
@@ -140,8 +199,28 @@
         if (o) caja.querySelector('small').textContent = (e.target.value === 'si' ? o.detalleSi : o.detalleNo) || '';
       });
       modalOverlay.querySelector('.modal-box')?.classList.add('modal-box-opciones');
-      if (opciones.length) modalMessageEl.after(lista);
+      modalMessageEl.after(lista);
+
+      // Pista para deslizar debajo de las preguntas. Sin botones: se cancela
+      // con la ✕ de arriba.
+      const pista = document.createElement('div');
+      const pie = modalBtnOk.parentElement;
+      const btnCerrar = document.createElement('button');
+      if (textoDeslizar) {
+        pista.className = 'deslizar' + (danger ? ' danger' : '');
+        pista.innerHTML = '<div class="deslizar-relleno"></div><div class="deslizar-texto"></div><div class="deslizar-tirador" role="button" tabindex="0"></div>';
+        lista.after(pista);
+        pie.style.display = 'none';
+        btnCerrar.type = 'button';
+        btnCerrar.className = 'filtros-modal-close modal-opciones-cerrar';
+        btnCerrar.textContent = '✕';
+        btnCerrar.title = textoCancel;
+        btnCerrar.setAttribute('aria-label', textoCancel);
+        btnCerrar.addEventListener('click', () => onCancel());
+        modalIconEl.before(btnCerrar);
+      }
       _abrirModal();
+      if (textoDeslizar) activarDeslizador(pista, { textoDeslizar, textoHecho, alConfirmar: () => onOk(), alCancelar: () => onCancel() });
 
       const onOk = () => {
         const res = {};
@@ -149,10 +228,17 @@
         limpiar();
         resolve(res);
       };
-      const onCancel = () => { limpiar(); resolve(null); };
+      const onCancel = () => {
+        if (pista.classList.contains('hecho')) return; // ya se ha deslizado
+        limpiar();
+        resolve(null);
+      };
       function limpiar() {
         _cerrarModal();
         lista.remove();
+        pista.remove();
+        btnCerrar.remove();
+        pie.style.display = '';
         modalOverlay.querySelector('.modal-box')?.classList.remove('modal-box-opciones');
         modalTitleEl.classList.remove('modal-title-danger');
         modalOverlay.querySelector('.modal-box')?.classList.remove('modal-box-danger');
