@@ -10,6 +10,19 @@
 // ---------------------------------------------------------------
 const CHANGELOG_GIDT = [
   {
+    version: '1.9.8',
+    fecha: '2027-01-02',
+    cambios: [
+      { tipo: 'nuevo',      texto: 'Panel siniestros: los siniestros ya no se eliminan, se anulan; se conservan con sus fotos, documentos y seguimiento' },
+      { tipo: 'nuevo',      texto: 'Panel siniestros: al anular un siniestro se pregunta si avisar a la agencia y si quitar la incidencia del informe, y se confirma deslizando' },
+      { tipo: 'nuevo',      texto: 'Usuarios: al dar de alta o editar un usuario se pueden copiar los permisos de otro' },
+      { tipo: 'mejora',     texto: 'Permisos: «Borrar registros» pasa a llamarse «Borrar y anular» y es necesario para anular un siniestro' },
+      { tipo: 'mejora',     texto: 'Nuevo diseño de las pantallas Agencias, Supervisores y Usuarios, con filtros, pestañas, buscador y ficha' },
+      { tipo: 'mejora',     texto: 'Registro de auditoría: queda anotado quién anula cada siniestro y si se quitó la incidencia del informe' },
+      { tipo: 'correccion', texto: 'Se ha corregido un problema que impedía cerrar el aviso «Sin permiso» a los usuarios de solo lectura' }
+    ]
+  },
+  {
     version: '1.9.7',
     fecha: '2026-12-30',
     cambios: [
