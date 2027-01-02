@@ -1142,33 +1142,30 @@
 
     <!-- ============ GESTIÓN: SUPERVISORES (js/supervisores.js) ============ -->
     <section class="view" id="view-config-supervisores">
-      <div class="page-head">
-        <div>
-          <h1>👔 Supervisores</h1>
-          <p>Alta y datos de contacto de los supervisores/as de tienda.</p>
+      <div class="lst">
+        <div class="lst-filtros" id="supFiltros">
+          <label>Supervisor/a<input type="text" id="supFiltroNombre" placeholder="Nombre" autocomplete="off"></label>
+          <label>Contacto<input type="text" id="supFiltroContacto" placeholder="Correo o teléfono" autocomplete="off"></label>
+          <label>Datos<select id="supFiltroDatos"><option value="">Todos</option><option value="sin-correo">Sin correo</option><option value="sin-telefono">Sin teléfono</option></select></label>
+          <label>Tiendas<select id="supFiltroTiendas"><option value="">Todos</option><option value="si">Con tiendas</option><option value="no">Sin tiendas</option></select></label>
+          <span class="lst-hueco"></span>
+          <button type="button" class="lst-redondo limpiar lst-libre" id="btnSupLimpiar" title="Limpiar los filtros" aria-label="Limpiar los filtros"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h13l-5 6v6l-3 2v-8z"/><path d="M16 14l5 5M21 14l-5 5"/></svg></button>
+          <button type="button" class="lst-redondo buscar lst-libre" id="btnSupBuscar" title="Buscar" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
         </div>
-        <div style="display:flex; gap:10px;">
-          <button class="ps-btn-icon btn-recargar" id="btnRecargarSupervisores" title="Recargar"><span class="ps-refresh-icon">🔄</span></button>
-          <button class="btn primary" id="btnNuevoSupervisor">➕ Nuevo supervisor</button>
-        </div>
-      </div>
 
-      <div class="card usuarios-lista">
-        <table class="tabla-usuarios">
-          <thead>
-            <tr>
-              <th>Nombre abreviado</th>
-              <th>Nombre completo</th>
-              <th>Correo electrónico</th>
-              <th>Teléfono</th>
-              <th style="text-align:center;">Tiendas</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody id="tablaSupervisoresBody">
-            <tr><td colspan="6" style="text-align:center; padding:30px; color:var(--ink-soft);">Cargando supervisores…</td></tr>
-          </tbody>
-        </table>
+        <div class="lst-tabs" id="supPestanas" role="tablist"></div>
+
+        <div class="lst-caja">
+          <div class="lst-barra">
+            <button type="button" class="lst-mas" id="btnNuevoSupervisor" title="Nuevo supervisor" aria-label="Nuevo supervisor">+</button>
+            <h2>Supervisores</h2>
+            <span class="lst-hueco"></span>
+            <button type="button" class="lst-acc btn-recargar" id="btnRecargarSupervisores">Recargar</button>
+            <input type="search" class="lst-q" id="supBuscador" placeholder="Buscar en la lista…" aria-label="Buscar en la lista" autocomplete="off">
+            <span class="lst-total" id="supTotal" role="status"></span>
+          </div>
+          <div class="lst-tabla" id="listaSupervisores"></div>
+        </div>
       </div>
     </section>
 
@@ -2860,36 +2857,33 @@
 <!-- Menú de la fila en las listas de Gestión (js/listas.js) -->
 <div id="lstMenu" role="menu"></div>
 
-<!-- Modal: nuevo / editar supervisor (Gestión → Supervisores) — js/supervisores.js -->
-<div class="modal-overlay" id="supervisorModalOverlay">
-  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="supervisorModalTitulo" style="max-width:480px; position:relative;">
-    <button class="filtros-modal-close" id="btnCerrarSupervisor" style="position:absolute; right:16px; top:16px;">✕</button>
-    <h3 class="modal-title" id="supervisorModalTitulo">➕ Nuevo supervisor</h3>
-
-    <div style="display:flex; flex-direction:column; gap:14px; margin-top:10px;">
-      <div>
-        <label class="form-label">Nombre abreviado <span class="tf-req">*</span></label>
-        <input type="text" id="supAbreviado" class="form-input" placeholder="Ej: LAURA" maxlength="30" autocomplete="off">
+<!-- Ficha de supervisor: alta y modificación (Gestión → Supervisores) — js/supervisores.js -->
+<div class="modal-overlay fch-overlay" id="supFichaOverlay">
+  <div class="fch" role="dialog" aria-modal="true" aria-labelledby="supFichaTitulo">
+    <div class="fch-head">
+      <div class="fch-ini" id="supFichaIniciales" aria-hidden="true"></div>
+      <div class="fch-tit">
+        <div class="fch-sup" id="supFichaSup"></div>
+        <h2 id="supFichaTitulo"></h2>
       </div>
-      <div>
-        <label class="form-label">Nombre completo <span class="tf-req">*</span></label>
-        <input type="text" id="supNombreCompleto" class="form-input" placeholder="Ej: LAURA GARCÍA LÓPEZ" maxlength="120" autocomplete="off">
-      </div>
-      <div>
-        <label class="form-label">Correo electrónico</label>
-        <input type="text" id="supEmail" class="form-input" placeholder="nombre@primor.eu (opcional)" maxlength="150" autocomplete="off" inputmode="email">
-      </div>
-      <div>
-        <label class="form-label">Teléfono</label>
-        <input type="text" id="supTelefono" class="form-input" placeholder="Ej: 600 000 000 (opcional)" maxlength="30" autocomplete="off" inputmode="tel">
+      <div class="fch-acciones">
+        <button type="button" class="fch-btn baja" id="supFichaBorrar" title="Borrar" aria-label="Borrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></svg></button>
+        <button type="button" class="fch-btn guardar" id="supFichaGuardar" title="Guardar" aria-label="Guardar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+        <button type="button" class="fch-btn lst-libre" id="supFichaCerrar" title="Cerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </div>
     </div>
-
-    <p class="err" id="supError" style="display:none; color:var(--grave); font-size:12.5px; margin:12px 0 0;"></p>
-
-    <div class="modal-footer" style="margin-top:18px;">
-      <button class="btn" id="btnCancelarSupervisor">Cancelar</button>
-      <button class="btn primary" id="btnGuardarSupervisor">💾 Crear supervisor</button>
+    <div class="fch-body">
+      <div class="fch-grid">
+        <label class="fch-campo"><span>Nombre abreviado</span><input type="text" id="supAbreviado" placeholder="Ej: LAURA" maxlength="30" autocomplete="off" title="Es el nombre que se elige en la ficha de la tienda"></label>
+        <label class="fch-campo"><span>Nombre completo</span><input type="text" id="supNombreCompleto" placeholder="Ej: LAURA GARCÍA LÓPEZ" maxlength="120" autocomplete="off"></label>
+        <label class="fch-campo"><span>Correo electrónico</span><input type="text" id="supEmail" placeholder="Opcional. Ej: nombre@primor.eu" maxlength="150" autocomplete="off" inputmode="email"></label>
+        <label class="fch-campo"><span>Teléfono</span><input type="text" id="supTelefono" placeholder="Opcional. Ej: 600 000 000" maxlength="30" autocomplete="off" inputmode="tel"></label>
+      </div>
+      <div id="supFichaTiendasBloque">
+        <div class="fch-lbl">Tiendas asignadas</div>
+        <div class="fch-fijo" id="supFichaTiendas"></div>
+      </div>
+      <div class="fch-error" id="supFichaError" role="alert" hidden></div>
     </div>
   </div>
 </div>

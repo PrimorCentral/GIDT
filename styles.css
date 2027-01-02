@@ -2173,8 +2173,7 @@ body:not(.perm-config_tiendas):not(.perm-config_pruebas) #view-config-tiendas .a
   opacity:.6;
 }
 /* Gestión → Supervisores: mismo permiso que Tiendas (avisa al pulsar). */
-body:not(.perm-config_tiendas) #btnNuevoSupervisor,
-body:not(.perm-config_tiendas) #tablaSupervisoresBody .usr-ico{
+body:not(.perm-config_tiendas) #btnNuevoSupervisor{
   opacity:.6;
 }
 
@@ -2355,20 +2354,6 @@ main:has(#view-analisis-reportes-mensuales.active){ padding-bottom:14px; }
 main:has(#view-config-auditoria.active){ padding-bottom:14px; }
 #view-config-auditoria .aud-lista{ flex:0 1 auto; min-height:0; overflow:auto; }
 #view-config-auditoria table.tabla-usuarios thead th{ position:sticky; top:0; z-index:2; box-shadow:inset 0 -1px 0 var(--border); }
-/* Gestión → Supervisores: misma pantalla (título y cabecera fijos, solo
-   se desplaza la lista). */
-#view-config-supervisores.active{
-  display:flex; flex-direction:column;
-  height:100%;
-  min-height:0;
-}
-#view-config-supervisores .page-head{ flex:0 0 auto; }
-main:has(#view-config-supervisores.active){ padding-bottom:14px; }
-#view-config-supervisores .usuarios-lista{ flex:0 1 auto; min-height:0; overflow:auto; }
-#view-config-supervisores table.tabla-usuarios thead th{ position:sticky; top:0; z-index:2; padding:9px 14px; box-shadow:inset 0 -1px 0 var(--border); }
-#view-config-supervisores table.tabla-usuarios td{ padding:6px 14px; }
-#view-config-supervisores .usr-ico{ width:28px; height:28px; }
-#view-config-supervisores .usr-ico svg{ width:15px; height:15px; }
 
 .rm-layout{
   display:flex; align-items:stretch; gap:16px;
@@ -3954,11 +3939,11 @@ table.fe-tabla tr.fe-sel td{ background:#FFF8F1; }
 /* =====================================================================
    LISTAS (mismo estilo que Gestor de Flota): filtros a la vista, pestañas,
    barra oscura con el "+", tabla y menú de fila. Las usa Gestión →
-   Agencias (js/emails.js, facturacion-config.js y cc-config.js) y
-   Usuarios (js/usuarios.js). Menú de fila en js/listas.js.
+   Agencias (js/emails.js, facturacion-config.js y cc-config.js),
+   Supervisores (js/supervisores.js) y Usuarios (js/usuarios.js). Menú de fila en js/listas.js.
    ===================================================================== */
-#view-config-emails.active, #view-config-usuarios.active{ height:100%; min-height:0; }
-main:has(#view-config-emails.active), main:has(#view-config-usuarios.active){ padding-top:14px; padding-bottom:14px; }
+#view-config-emails.active, #view-config-usuarios.active, #view-config-supervisores.active{ height:100%; min-height:0; }
+main:has(#view-config-emails.active), main:has(#view-config-usuarios.active), main:has(#view-config-supervisores.active){ padding-top:14px; padding-bottom:14px; }
 .lst{ display:flex; flex-direction:column; gap:12px; height:100%; min-height:0; }
 .lst [hidden]{ display:none !important; }
 
@@ -4112,7 +4097,7 @@ main:has(#view-config-emails.active), main:has(#view-config-usuarios.active){ pa
 @media (max-width:600px){ .usu-grupos{ grid-template-columns:1fr; } }
 
 @media (max-width:768px){
-  #view-config-emails.active, #view-config-usuarios.active, .lst{ height:auto; }
+  #view-config-emails.active, #view-config-usuarios.active, #view-config-supervisores.active, .lst{ height:auto; }
   .usu-cuerpo{ flex-direction:column; overflow-y:auto; }
   .usu-izq{ width:auto; border-right:0; border-bottom:1px solid #d3d8e0; overflow:visible; }
   .usu-der{ overflow:visible; }

@@ -11,16 +11,24 @@
   // supervisor sus tiendas se actualizan solas, y no deja borrar uno que
   // tenga tiendas asignadas (aquí se avisa antes).
   //
-  // Permiso: el mismo que Tiendas (config_tiendas). Ver permisos-aviso.js.
+  // Misma pantalla que Agencias y Usuarios: filtros, pestañas, tabla, menú de
+  // fila (js/listas.js) y ficha (clases .lst-* y .fch-* de styles.css).
+  //
+  // Permiso: el mismo que Tiendas (config_tiendas). Sin él se puede ver la
+  // lista y las fichas, pero no cambiar nada. Ver permisos-aviso.js.
   //
   // Requiere (ya cargados antes): sb, supervisoresCache /
-  // cargarSupervisoresCache / cargarAgenciasYTiendas (tiendas.js),
-  // modalAlert / modalConfirm / mostrarToast (ui-modal.js), escapeHtml y
-  // USR_ICO (usuarios.js), registrarAccion (auditoria.js).
+  // cargarAgenciasYTiendas (tiendas.js), modalAlert / modalConfirm /
+  // mostrarToast (ui-modal.js), conCargaGlobal (carga-global.js), escapeHtml
+  // (usuarios.js), registrarAccion (auditoria.js), tienePermiso (permisos.js).
 
+  let supervisoresLista = [];
   // Nº de tiendas por nombre abreviado de supervisor (todas las fichas:
   // activas, de baja y en apertura).
   let tiendasPorSupervisor = new Map();
+
+  const supEl = (id) => document.getElementById(id);
+  const numTiendasSupervisor = (s) => tiendasPorSupervisor.get(s.nombre_abreviado) || 0;
 
   const CAMPOS_AUDITORIA_SUPERVISOR = [
     { clave: 'nombre_abreviado', etiqueta: 'Nombre abreviado' },
@@ -28,6 +36,15 @@
     { clave: 'email', etiqueta: 'Correo electrónico' },
     { clave: 'telefono', etiqueta: 'Teléfono' }
   ];
+
+  const SUP_PESTANAS = [
+    { t: 'Supervisores', datos: '',             tiendas: '',   n: () => supervisoresLista.length },
+    { t: 'Sin correo',   datos: 'sin-correo',   tiendas: '',   n: () => supervisoresLista.filter(s => !s.email).length },
+    { t: 'Sin teléfono', datos: 'sin-telefono', tiendas: '',   n: () => supervisoresLista.filter(s => !s.telefono).length },
+    { t: 'Sin tiendas',  datos: '',             tiendas: 'no', n: () => supervisoresLista.filter(s => !numTiendasSupervisor(s)).length }
+  ];
+
+  // ---------------- Lista ----------------
 
   async function contarTiendasPorSupervisor() {
     const { data, error } = await sb.from('tiendas').select('supervisor').not('supervisor', 'is', null);
@@ -37,181 +54,197 @@
     return mapa;
   }
 
+  function limpiarFiltrosSupervisores() {
+    ['supFiltroNombre', 'supFiltroContacto', 'supFiltroDatos', 'supFiltroTiendas', 'supBuscador'].forEach(id => { supEl(id).value = ''; });
+  }
+
+  function pintarPestanasSupervisores() {
+    const datos = supEl('supFiltroDatos').value, tiendas = supEl('supFiltroTiendas').value;
+    supEl('supPestanas').innerHTML = SUP_PESTANAS.map((p, i) => `
+      <button type="button" role="tab" class="lst-libre" data-pestana="${i}" aria-selected="${p.datos === datos && p.tiendas === tiendas}">${p.t}<em>${p.n()}</em></button>`).join('');
+  }
+
+  function filaSupervisorHtml(s) {
+    const falta = (texto) => `<span class="lst-suave">${texto}</span>`;
+    return `
+      <tr data-supervisor="${s.id}">
+        <td class="lst-m"><button type="button" class="lst-menu lst-libre" aria-label="Menú de ${escapeHtml(s.nombre_abreviado)}" aria-haspopup="menu" aria-expanded="false"><i></i><i></i><i></i></button></td>
+        <td><button type="button" class="lst-link lst-libre" data-abrir>${escapeHtml(s.nombre_abreviado)}</button></td>
+        <td class="lst-largo" title="${escapeHtml(s.nombre_completo || '')}">${s.nombre_completo ? escapeHtml(s.nombre_completo) : falta('Sin indicar')}</td>
+        <td>${s.email ? escapeHtml(s.email) : falta('Sin correo')}</td>
+        <td>${s.telefono ? escapeHtml(s.telefono) : falta('Sin teléfono')}</td>
+        <td class="lst-num">${numTiendasSupervisor(s)}</td>
+      </tr>`;
+  }
+
+  function pintarListaSupervisores() {
+    cerrarMenuFila();
+    pintarPestanasSupervisores();
+    const nombre = lstNormalizar(supEl('supFiltroNombre').value);
+    const contacto = lstNormalizar(supEl('supFiltroContacto').value).replace(/\s+/g, '');
+    const datos = supEl('supFiltroDatos').value;
+    const tiendas = supEl('supFiltroTiendas').value;
+    // El teléfono se encuentra igual escrito con espacios o sin ellos.
+    const junto = (v) => lstNormalizar(v).replace(/\s+/g, '');
+
+    const filtrados = supervisoresLista.filter(s =>
+      (!nombre || lstNormalizar(`${s.nombre_abreviado} ${s.nombre_completo || ''}`).includes(nombre))
+      && (!contacto || junto(s.email).includes(contacto) || junto(s.telefono).includes(contacto))
+      && (!datos || !(datos === 'sin-correo' ? s.email : s.telefono))
+      && (!tiendas || (tiendas === 'si') === numTiendasSupervisor(s) > 0));
+    const palabras = lstNormalizar(supEl('supBuscador').value).split(/\s+/).filter(Boolean);
+    const visibles = palabras.length
+      ? filtrados.filter(s => {
+          const todo = lstNormalizar([s.nombre_abreviado, s.nombre_completo, s.email, s.telefono, junto(s.telefono)].filter(Boolean).join(' '));
+          return palabras.every(p => todo.includes(p));
+        })
+      : filtrados;
+
+    supEl('listaSupervisores').innerHTML = `
+      <table>
+        <thead><tr><th class="lst-m"></th><th>Supervisor/a</th><th>Nombre completo</th><th>Correo electrónico</th><th>Teléfono</th><th class="lst-num">Tiendas</th></tr></thead>
+        <tbody>${visibles.map(filaSupervisorHtml).join('')
+          || `<tr><td colspan="6" class="lst-vacio">${filtrados.length ? 'Nada de la lista coincide con lo que has escrito en el buscador.' : supervisoresLista.length ? 'No hay supervisores con estos filtros.' : 'No hay supervisores todavía.'}</td></tr>`}</tbody>
+      </table>`;
+    supEl('supTotal').innerHTML = visibles.length !== filtrados.length
+      ? `<b>${visibles.length}</b> de ${filtrados.length}`
+      : `Total <b>${filtrados.length}</b>`;
+  }
+
+  // Con la ventana de carga global (js/carga-global.js).
   async function cargarSupervisores() {
-    const tbody = document.getElementById('tablaSupervisoresBody');
-    if (!tbody) return;
-    const filaMensaje = (texto, color) =>
-      `<tr><td colspan="6" style="text-align:center; padding:30px; color:var(${color});">${texto}</td></tr>`;
-    if (typeof mostrarCargandoGlobal === 'function') mostrarCargandoGlobal();
-    try {
-      const { data, error } = await sb.from('supervisores')
-        .select('id, nombre_abreviado, nombre_completo, email, telefono')
-        .order('nombre_abreviado');
-      if (error) throw error;
-      supervisoresCache = data || [];
-      tiendasPorSupervisor = await contarTiendasPorSupervisor();
-
-      if (!supervisoresCache.length) {
-        tbody.innerHTML = filaMensaje('No hay supervisores todavía.', '--ink-soft');
-        return;
+    return conCargaGlobal(async () => {
+      try {
+        const [{ data, error }, cuenta] = await Promise.all([
+          sb.from('supervisores').select('id, nombre_abreviado, nombre_completo, email, telefono').order('nombre_abreviado'),
+          contarTiendasPorSupervisor()
+        ]);
+        if (error) throw error;
+        supervisoresLista = data || [];
+        supervisoresCache = supervisoresLista;
+        tiendasPorSupervisor = cuenta;
+        pintarListaSupervisores();
+      } catch (err) {
+        console.error('Error cargando supervisores:', err);
+        supervisoresLista = [];
+        pintarPestanasSupervisores();
+        supEl('supTotal').textContent = '';
+        supEl('listaSupervisores').innerHTML = '<div class="empty"><p style="color:var(--grave);">Error al cargar. Pulsa «Recargar» para volver a intentarlo.</p></div>';
       }
-
-      const dato = v => (v ? escapeHtml(v) : '—');
-      tbody.innerHTML = supervisoresCache.map(s => `
-        <tr>
-          <td><b>${escapeHtml(s.nombre_abreviado)}</b></td>
-          <td>${dato(s.nombre_completo)}</td>
-          <td>${dato(s.email)}</td>
-          <td>${dato(s.telefono)}</td>
-          <td style="text-align:center;">${tiendasPorSupervisor.get(s.nombre_abreviado) || 0}</td>
-          <td style="text-align:right; white-space:nowrap;">
-            <div class="usr-acciones">
-              <button type="button" class="usr-ico editar" data-editar-supervisor="${s.id}" title="Editar" aria-label="Editar">${USR_ICO.editar}</button>
-              <button type="button" class="usr-ico borrar" data-borrar-supervisor="${s.id}" title="Borrar" aria-label="Borrar">${USR_ICO.borrar}</button>
-            </div>
-          </td>
-        </tr>
-      `).join('');
-
-      tbody.querySelectorAll('[data-editar-supervisor]').forEach(btn => {
-        btn.addEventListener('click', () => abrirModalSupervisor(Number(btn.dataset.editarSupervisor)));
-      });
-      tbody.querySelectorAll('[data-borrar-supervisor]').forEach(btn => {
-        btn.addEventListener('click', () => borrarSupervisor(Number(btn.dataset.borrarSupervisor)));
-      });
-    } catch (err) {
-      console.error('Error cargando supervisores:', err);
-      tbody.innerHTML = filaMensaje('Error al cargar supervisores.', '--grave');
-    } finally {
-      if (typeof ocultarCargandoGlobal === 'function') ocultarCargandoGlobal();
-    }
+    });
   }
 
-  // ---------------- Modal: nuevo / editar ----------------
-  let supervisorEditandoId = null;   // null = alta
-  let fotoFormSupervisor = '';       // cómo estaba el formulario al abrirlo
+  // Tras guardar o borrar: recarga esta lista y las de Supervisor/a de las
+  // tiendas (si cambia el nombre abreviado, también las propias tiendas).
+  async function refrescarTrasCambioSupervisor() {
+    await cargarSupervisores();
+    if (typeof cargarAgenciasYTiendas === 'function') cargarAgenciasYTiendas();
+  }
 
-  function leerFormSupervisor() {
+  // ---------------- Ficha (alta y modificación) ----------------
+  // Nada se guarda hasta pulsar Guardar.
+  let fichaSupervisor = null;   // { s: el supervisor o null si es nuevo, puede, inicial }
+
+  function datosFichaSupervisor() {
+    const limpio = (id) => supEl(id).value.trim().replace(/\s+/g, ' ');
     return {
-      nombre_abreviado: document.getElementById('supAbreviado').value.trim().replace(/\s+/g, ' ').toUpperCase(),
-      nombre_completo: document.getElementById('supNombreCompleto').value.trim().replace(/\s+/g, ' ').toUpperCase(),
-      email: document.getElementById('supEmail').value.trim().toLowerCase(),
-      telefono: document.getElementById('supTelefono').value.trim().replace(/\s+/g, ' ')
+      nombre_abreviado: limpio('supAbreviado').toUpperCase(),
+      nombre_completo: limpio('supNombreCompleto').toUpperCase() || null,
+      email: limpio('supEmail').toLowerCase() || null,
+      telefono: limpio('supTelefono') || null
     };
   }
 
-  function hayCambiosSupervisor() {
-    return JSON.stringify(leerFormSupervisor()) !== fotoFormSupervisor;
+  function errorFichaSupervisor(texto, idCampo) {
+    supEl('supFichaError').textContent = texto || '';
+    supEl('supFichaError').hidden = !texto;
+    if (idCampo) supEl(idCampo).focus();
   }
 
-  // Al editar, Guardar queda apagado hasta que se cambia algo.
-  function actualizarBotonGuardarSupervisor() {
-    const btn = document.getElementById('btnGuardarSupervisor');
-    if (!btn || btn.dataset.guardando === '1') return;
-    btn.disabled = supervisorEditandoId != null && !hayCambiosSupervisor();
+  function abrirFichaSupervisor(s) {
+    const puede = tienePermiso('config_tiendas');
+    const n = s ? numTiendasSupervisor(s) : 0;
+    supEl('supFichaIniciales').textContent = s ? s.nombre_abreviado.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase() : '+';
+    supEl('supFichaSup').textContent = s ? 'Supervisor/a' : 'Supervisor/a · Nuevo';
+    supEl('supFichaTitulo').textContent = s ? s.nombre_abreviado : 'Nuevo supervisor';
+    supEl('supAbreviado').value = s?.nombre_abreviado || '';
+    supEl('supNombreCompleto').value = s?.nombre_completo || '';
+    supEl('supEmail').value = s?.email || '';
+    supEl('supTelefono').value = s?.telefono || '';
+    ['supAbreviado', 'supNombreCompleto', 'supEmail', 'supTelefono'].forEach(id => { supEl(id).disabled = !puede; });
+    supEl('supFichaBorrar').hidden = !puede || !s;
+    supEl('supFichaGuardar').hidden = !puede;
+    supEl('supFichaTiendasBloque').hidden = !s;
+    supEl('supFichaTiendas').textContent = n ? `${n} tienda${n === 1 ? '' : 's'}` : 'Sin tiendas';
+    errorFichaSupervisor('');
+    fichaSupervisor = { s: s || null, puede, inicial: datosFichaSupervisor() };
+    supEl('supFichaOverlay').classList.add('show');
+    if (!s) setTimeout(() => supEl('supAbreviado').focus(), 30);
   }
 
-  function abrirModalSupervisor(id = null) {
-    const s = id != null ? supervisoresCache.find(x => x.id === id) : null;
-    if (id != null && !s) return;
-    supervisorEditandoId = s ? s.id : null;
-    document.getElementById('supervisorModalTitulo').textContent = s ? '✏️ Editar supervisor' : '➕ Nuevo supervisor';
-    document.getElementById('btnGuardarSupervisor').textContent = s ? '💾 Guardar' : '💾 Crear supervisor';
-    document.getElementById('supAbreviado').value = s?.nombre_abreviado || '';
-    document.getElementById('supNombreCompleto').value = s?.nombre_completo || '';
-    document.getElementById('supEmail').value = s?.email || '';
-    document.getElementById('supTelefono').value = s?.telefono || '';
-    document.getElementById('supError').style.display = 'none';
-    fotoFormSupervisor = JSON.stringify(leerFormSupervisor());
-    actualizarBotonGuardarSupervisor();
-    document.getElementById('supervisorModalOverlay').classList.add('show');
-    setTimeout(() => document.getElementById(s ? 'supNombreCompleto' : 'supAbreviado').focus(), 30);
+  function cerrarFichaSupervisor() {
+    fichaSupervisor = null;
+    supEl('supFichaOverlay').classList.remove('show');
   }
 
-  function cerrarModalSupervisor() {
-    document.getElementById('supervisorModalOverlay').classList.remove('show');
-    supervisorEditandoId = null;
+  // Solo lo que se ha cambiado en la ficha: { campo: valor nuevo }.
+  function cambiosFichaSupervisor() {
+    const d = datosFichaSupervisor();
+    return Object.fromEntries(Object.entries(d).filter(([k, v]) => (v || '') !== (fichaSupervisor.inicial[k] || '')));
   }
 
-  // Cancelar / ✕ con cambios sin guardar: se avisa antes de perderlos.
-  async function cancelarModalSupervisor() {
-    if (hayCambiosSupervisor()) {
-      const salir = await modalConfirm(
-        'Hay cambios sin guardar en este supervisor. Si cancelas, se perderán.\n\nPara no perderlos, pulsa Volver y luego Guardar.',
-        { titulo: 'Cambios sin guardar', icono: '⚠️', danger: true, textoOk: 'Salir sin guardar', textoCancel: 'Volver' }
-      );
-      if (!salir) return;
+  // Cerrar con la ✕ o Escape: si hay algo sin guardar, se pregunta antes.
+  async function intentarCerrarFichaSupervisor() {
+    if (!fichaSupervisor || supEl('supFichaGuardar').disabled) return;
+    if (fichaSupervisor.puede && Object.keys(cambiosFichaSupervisor()).length) {
+      const ok = await modalConfirm('Hay cambios sin guardar en la ficha. Si la cierras, se perderán.',
+        { titulo: 'Cerrar sin guardar', danger: true, textoOk: 'Cerrar sin guardar', textoCancel: 'Seguir editando' });
+      if (!ok) return;
     }
-    cerrarModalSupervisor();
+    cerrarFichaSupervisor();
   }
 
-  async function guardarSupervisor() {
-    const errEl = document.getElementById('supError');
-    const mostrarError = (texto) => { errEl.textContent = texto; errEl.style.display = 'block'; };
-    errEl.style.display = 'none';
+  async function guardarFichaSupervisor() {
+    if (!fichaSupervisor?.puede || supEl('supFichaGuardar').disabled) return;
+    const { s } = fichaSupervisor;
+    const d = datosFichaSupervisor();
+    const cambios = cambiosFichaSupervisor();
+    if (s && !Object.keys(cambios).length) { cerrarFichaSupervisor(); return; }
 
-    const d = leerFormSupervisor();
-    if (!d.nombre_abreviado) return mostrarError('El nombre abreviado es obligatorio.');
-    if (!d.nombre_completo) return mostrarError('El nombre completo es obligatorio.');
-    if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return mostrarError('El correo electrónico no es válido.');
+    const textoRepetido = `Ya existe un supervisor con el nombre abreviado «${d.nombre_abreviado}».`;
+    if (!d.nombre_abreviado) return errorFichaSupervisor('El nombre abreviado es obligatorio.', 'supAbreviado');
+    if (!d.nombre_completo) return errorFichaSupervisor('El nombre completo es obligatorio.', 'supNombreCompleto');
+    if (d.email && !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(d.email)) return errorFichaSupervisor('Ese correo no parece correcto.', 'supEmail');
+    if (supervisoresLista.some(x => x.id !== s?.id && x.nombre_abreviado === d.nombre_abreviado)) return errorFichaSupervisor(textoRepetido, 'supAbreviado');
 
-    const editandoId = supervisorEditandoId;
-    const enCache = editandoId != null ? supervisoresCache.find(x => x.id === editandoId) : null;
-    const antes = enCache ? { ...enCache } : null;
-    const repetido = supervisoresCache.find(x => x.id !== editandoId && x.nombre_abreviado === d.nombre_abreviado);
-    if (repetido) return mostrarError(`Ya existe un supervisor con el nombre abreviado "${d.nombre_abreviado}".`);
-
-    const fila = {
-      nombre_abreviado: d.nombre_abreviado,
-      nombre_completo: d.nombre_completo,
-      email: d.email || null,
-      telefono: d.telefono || null
-    };
-
-    const btn = document.getElementById('btnGuardarSupervisor');
-    btn.dataset.guardando = '1';
-    btn.disabled = true;
+    const botones = [supEl('supFichaGuardar'), supEl('supFichaBorrar')];
+    botones.forEach(b => { b.disabled = true; });
     try {
-      if (editandoId != null) {
-        const { error } = await sb.from('supervisores').update(fila).eq('id', editandoId);
-        if (error) throw error;
-      } else {
-        const { error } = await sb.from('supervisores').insert(fila);
-        if (error) throw error;
-      }
-
+      const { error } = s
+        ? await sb.from('supervisores').update(cambios).eq('id', s.id)
+        : await sb.from('supervisores').insert(d);
+      if (error) throw error;
       if (typeof registrarAccion === 'function') {
-        const cambios = antes && typeof auditoriaCalcularCambios === 'function'
-          ? auditoriaCalcularCambios(CAMPOS_AUDITORIA_SUPERVISOR, antes, fila) : null;
-        registrarAccion('supervisores', antes ? 'Editar supervisor' : 'Crear supervisor', d.nombre_abreviado, cambios);
+        registrarAccion('supervisores', s ? 'Editar supervisor' : 'Crear supervisor', d.nombre_abreviado,
+          s && typeof auditoriaCalcularCambios === 'function' ? auditoriaCalcularCambios(CAMPOS_AUDITORIA_SUPERVISOR, s, { ...s, ...cambios }) : null);
       }
-      cerrarModalSupervisor();
+      cerrarFichaSupervisor();
       if (typeof mostrarToast === 'function') {
-        mostrarToast(`Supervisor "${d.nombre_abreviado}" ${antes ? 'modificado' : 'creado'} correctamente`, { posicion: 'abajo' });
+        mostrarToast(`Supervisor "${d.nombre_abreviado}" ${s ? 'modificado' : 'creado'} correctamente`, { posicion: 'abajo' });
       }
-      await cargarSupervisores();
-      // Las listas de Supervisor/a de las tiendas (y, si se ha cambiado el
-      // nombre abreviado, las propias tiendas) se ponen al día.
-      if (typeof cargarAgenciasYTiendas === 'function') cargarAgenciasYTiendas();
+      await refrescarTrasCambioSupervisor();
     } catch (err) {
       console.error('Error guardando el supervisor:', err);
-      mostrarError(err && err.code === '23505'
-        ? `Ya existe un supervisor con el nombre abreviado "${d.nombre_abreviado}".`
-        : 'No se pudo guardar el supervisor.');
+      errorFichaSupervisor(err && err.code === '23505' ? textoRepetido : 'No se pudo guardar el supervisor. Inténtalo de nuevo.');
     } finally {
-      delete btn.dataset.guardando;
-      btn.disabled = false;
-      if (supervisorEditandoId != null) actualizarBotonGuardarSupervisor();
+      botones.forEach(b => { b.disabled = false; });
     }
   }
 
   // ---------------- Borrar ----------------
   // No se puede borrar un supervisor con tiendas asignadas: antes hay que
   // asignarles otro en la ficha de cada tienda.
-  async function borrarSupervisor(id) {
-    const s = supervisoresCache.find(x => x.id === id);
-    if (!s) return;
-
+  async function borrarSupervisor(s) {
     const avisarConTiendas = (n) => modalAlert(
       `${s.nombre_abreviado} tiene ${n} tienda${n === 1 ? '' : 's'} asignada${n === 1 ? '' : 's'}. `
       + `Asígnale${n === 1 ? '' : 's'} otro supervisor/a en Gestión → Tiendas antes de borrarlo.`,
@@ -236,18 +269,17 @@
     if (!ok) return;
 
     try {
-      const { error } = await sb.from('supervisores').delete().eq('id', id);
+      const { error } = await sb.from('supervisores').delete().eq('id', s.id);
       if (error) throw error;
       if (typeof registrarAccion === 'function') registrarAccion('supervisores', 'Borrar supervisor', s.nombre_abreviado);
+      cerrarFichaSupervisor();
       if (typeof mostrarToast === 'function') mostrarToast(`Supervisor "${s.nombre_abreviado}" borrado`, { posicion: 'abajo' });
-      await cargarSupervisores();
-      if (typeof cargarAgenciasYTiendas === 'function') cargarAgenciasYTiendas();
+      await refrescarTrasCambioSupervisor();
     } catch (err) {
       console.error('Error borrando el supervisor:', err);
       // 23503: la base de datos no deja borrarlo porque aún tiene tiendas.
       if (err && err.code === '23503') {
-        const n = tiendasPorSupervisor.get(s.nombre_abreviado) || 1;
-        await avisarConTiendas(n);
+        await avisarConTiendas(numTiendasSupervisor(s) || 1);
         cargarSupervisores();
         return;
       }
@@ -256,16 +288,42 @@
   }
 
   // ---------------- Eventos ----------------
-  document.getElementById('btnNuevoSupervisor')?.addEventListener('click', () => abrirModalSupervisor());
-  document.getElementById('btnCerrarSupervisor')?.addEventListener('click', cancelarModalSupervisor);
-  document.getElementById('btnCancelarSupervisor')?.addEventListener('click', cancelarModalSupervisor);
-  document.getElementById('btnGuardarSupervisor')?.addEventListener('click', guardarSupervisor);
+  supEl('btnNuevoSupervisor').addEventListener('click', () => abrirFichaSupervisor(null));
+  supEl('btnSupBuscar').addEventListener('click', () => cargarSupervisores());
+  supEl('btnSupLimpiar').addEventListener('click', () => { limpiarFiltrosSupervisores(); pintarListaSupervisores(); });
+  supEl('supFiltros').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); cargarSupervisores(); }
+  });
+  supEl('supBuscador').addEventListener('input', pintarListaSupervisores);
+  supEl('supPestanas').addEventListener('click', e => {
+    const b = e.target.closest('[data-pestana]');
+    if (!b) return;
+    const p = SUP_PESTANAS[Number(b.dataset.pestana)];
+    limpiarFiltrosSupervisores();
+    supEl('supFiltroDatos').value = p.datos;
+    supEl('supFiltroTiendas').value = p.tiendas;
+    pintarListaSupervisores();
+  });
+  supEl('listaSupervisores').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    const s = b && supervisoresLista.find(x => String(x.id) === b.closest('tr')?.dataset.supervisor);
+    if (!s) return;
+    if (!b.classList.contains('lst-menu')) { abrirFichaSupervisor(s); return; }
+    abrirMenuFila(b, [
+      { txt: 'Abrir la ficha', ico: 'ficha', hacer: () => abrirFichaSupervisor(s) },
+      { txt: 'Borrar', ico: 'borrar', peligro: true, permiso: 'config_tiendas', hacer: () => borrarSupervisor(s) }
+    ]);
+  });
+  supEl('listaSupervisores').addEventListener('scroll', cerrarMenuFila);
 
+  supEl('supFichaCerrar').addEventListener('click', intentarCerrarFichaSupervisor);
+  supEl('supFichaGuardar').addEventListener('click', guardarFichaSupervisor);
+  supEl('supFichaBorrar').addEventListener('click', () => borrarSupervisor(fichaSupervisor.s));
   // Nombre abreviado y nombre completo, siempre en mayúsculas mientras se
   // escribe (igual que los textos de la ficha de tienda).
   ['supAbreviado', 'supNombreCompleto'].forEach(id => {
-    const inp = document.getElementById(id);
-    inp?.addEventListener('input', () => {
+    const inp = supEl(id);
+    inp.addEventListener('input', () => {
       const may = inp.value.toUpperCase();
       if (inp.value === may) return;
       const ini = inp.selectionStart, fin = inp.selectionEnd;
@@ -273,18 +331,18 @@
       try { inp.setSelectionRange(ini, fin); } catch (_) {}
     });
   });
-  document.getElementById('supervisorModalOverlay')?.addEventListener('input', actualizarBotonGuardarSupervisor);
-  // Enter en cualquier campo = Guardar (si se puede).
-  document.getElementById('supervisorModalOverlay')?.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
-    e.preventDefault();
-    const btn = document.getElementById('btnGuardarSupervisor');
-    if (btn && !btn.disabled) btn.click();
+  // Intro en cualquier campo = Guardar. Un clic fuera NO cierra la ficha
+  // (solo la ✕ o Escape).
+  supEl('supFichaOverlay').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); guardarFichaSupervisor(); }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && fichaSupervisor && !supEl('modalOverlay')?.classList.contains('show')) intentarCerrarFichaSupervisor();
   });
 
-  // Se recarga SIEMPRE al entrar, para ver cambios de otros compañeros.
+  // Se recarga SIEMPRE al entrar, para ver cambios de otros compañeros, y
+  // con los filtros limpios.
   document.querySelectorAll('[data-view="config-supervisores"]').forEach(el => {
-    el.addEventListener('click', () => { cargarSupervisores(); });
+    el.addEventListener('click', () => { limpiarFiltrosSupervisores(); cargarSupervisores(); });
   });
-  document.getElementById('btnRecargarSupervisores')?.addEventListener('click', (e) =>
-    recargarConGiro(e.currentTarget, cargarSupervisores));
+  supEl('btnRecargarSupervisores').addEventListener('click', e => recargarConGiro(e.currentTarget, cargarSupervisores));

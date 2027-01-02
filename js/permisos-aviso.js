@@ -61,8 +61,7 @@ const BOTONES_CON_PERMISO = [
   ['#mmaBtnGuardar', 'config_tiendas'],
   // Gestión → Supervisores: mismo permiso que Tiendas.
   ['#btnNuevoSupervisor', 'config_tiendas'],
-  ['#tablaSupervisoresBody .usr-ico', 'config_tiendas'],
-  ['#btnGuardarSupervisor', 'config_tiendas'],
+  ['#lstMenu [data-permiso="config_tiendas"]', 'config_tiendas'],
   ['#btnNuevoFestivo', 'org_festivos'],
   ['#btnGuardarFestivo', 'org_festivos'],
   ['#btnBorrarFestivo', 'org_festivos'],
@@ -102,7 +101,9 @@ const PESTAÑAS_SOLO_OPERADOR = [
 
 document.addEventListener('click', (e) => {
   if (typeof esLectura === 'function' && esLectura()) {
-    const elLectura = e.target.closest(SELECTOR_BOTONES_LECTURA);
+    // Los botones de los avisos (modalOverlay) siempre se pueden pulsar: si no,
+    // el propio aviso de «Sin permiso» no se podría cerrar.
+    const elLectura = !e.target.closest('#modalOverlay') && e.target.closest(SELECTOR_BOTONES_LECTURA);
     if (elLectura) {
       e.preventDefault();
       e.stopImmediatePropagation();
