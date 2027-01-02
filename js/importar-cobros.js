@@ -914,7 +914,7 @@
       if (cob.length) partes.push(`${cob.length} como COBRADO`);
       partes.push(`${anu.length} como ANULADO`);
       accionesAnular = await psPreguntarAnulacion(anu.map(it => it.s), {
-        mensaje: `Se van a marcar ${partes.join(' y ')}. Para ${anu.length === 1 ? 'el anulado' : `los ${anu.length} anulados`}, marca qué más quieres hacer:`,
+        mensaje: `Se van a marcar ${partes.join(' y ')}. Para ${anu.length === 1 ? 'el anulado' : `los ${anu.length} anulados`}, elige qué más quieres hacer.`,
         titulo: 'Confirmar cobros',
         textoOk: 'Confirmar'
       });

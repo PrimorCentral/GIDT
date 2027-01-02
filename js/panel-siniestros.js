@@ -1709,13 +1709,13 @@ async function psRecargarSiniestroAbierto(id) {
 
 const PS_MOTIVOS_TXT = { ROTURA: 'ROTURA CONFIRMADA', FALTAS: 'FALTAS', 'FALTAS Y ROTURAS': 'ROTURA CONFIRMADA y FALTAS' };
 
-// Pregunta (modal rojo con casillas) qué más hacer al pasar a ANULADO uno o
+// Pregunta (modal rojo con respuestas Sí / No) qué más hacer al pasar a ANULADO uno o
 // varios siniestros del panel. Devuelve null si se cancela, o
 // { avisar, quitar } con lo que se haya marcado.
 //   opciones.mensaje / titulo / textoOk: para usarlo desde Importar cobros.
 //   opciones.otrosCambios: avisa de que también se guarda lo demás que se
 //   haya cambiado en el detalle.
-async function psPreguntarAnulacion(lista, { mensaje, otrosCambios = false, titulo = 'Anular siniestro', textoOk = '🚫 Anular' } = {}) {
+async function psPreguntarAnulacion(lista, { mensaje, otrosCambios = false, titulo, textoOk = 'Anular siniestro' } = {}) {
   const conCorreo = lista.filter(s => s.correo_enviado);
   const conIncidencia = lista.filter(s => s.siniestro_id || s.incidencia_id);
   const uno = lista.length === 1 ? lista[0] : null;
@@ -1723,26 +1723,32 @@ async function psPreguntarAnulacion(lista, { mensaje, otrosCambios = false, titu
   if (conCorreo.length) {
     opciones.push({
       id: 'avisar',
-      titulo: '✉️ Avisar a la agencia por correo',
-      detalle: uno
-        ? `Se le envió como ${psTipoTxt(uno.tipo_enviado || uno.tipo)}${psUltimaComunicacion(uno) ? ' el ' + psFormatearFechaHora(psUltimaComunicacion(uno)) : ''}. Se le manda un correo diciendo que queda anulado y sin cargo.`
-        : `A las agencias de ${conCorreo.length === 1 ? 'el siniestro que ya se les envió' : `los ${conCorreo.length} siniestros que ya se les enviaron`} se les manda un correo diciendo que quedan anulados y sin cargo.`
+      titulo: uno ? '¿Avisar a la agencia?' : '¿Avisar a las agencias?',
+      detalleSi: uno
+        ? `Se manda un correo a ${uno.agencia_nombre || 'la agencia'} diciendo que queda anulado y sin cargo.`
+        : `Se manda un correo diciendo que quedan anulados y sin cargo (${conCorreo.length === 1 ? '1 siniestro que ya se envió' : `${conCorreo.length} siniestros que ya se enviaron`}).`,
+      detalleNo: uno
+        ? `No se manda ningún correo. ${uno.agencia_nombre || 'La agencia'} seguirá con la reclamación que se le envió.`
+        : 'No se manda ningún correo. Las agencias seguirán con las reclamaciones que se les enviaron.'
     });
   }
   if (conIncidencia.length) {
     opciones.push({
       id: 'quitar',
-      titulo: '📋 Quitar la incidencia del informe',
+      titulo: uno ? '¿Quitar la incidencia del informe?' : '¿Quitar las incidencias del informe?',
       marcada: false,
-      detalle: uno
-        ? `En el informe del ${psFormatearFecha(uno.fecha)} se quita ${PS_MOTIVOS_TXT[uno.tipo] || 'ROTURA CONFIRMADA / FALTAS'} de ${uno.tienda_nombre || 'la tienda'}. Si tiene otros motivos, se mantienen con sus observaciones. Si no lo marcas, la incidencia se queda como está.`
-        : `En los informes de esos días se quitan ROTURA CONFIRMADA / FALTAS de ${conIncidencia.length === 1 ? 'su tienda' : `las ${conIncidencia.length} tiendas`}. Si tienen otros motivos, se mantienen con sus observaciones. Si no lo marcas, las incidencias se quedan como están.`
+      detalleSi: uno
+        ? `Se quita ${PS_MOTIVOS_TXT[uno.tipo] || 'ROTURA CONFIRMADA / FALTAS'} del informe del ${psFormatearFecha(uno.fecha)}. Si la tienda tiene otros motivos, se mantienen.`
+        : `Se quitan ROTURA CONFIRMADA / FALTAS de ${conIncidencia.length === 1 ? '1 tienda' : `${conIncidencia.length} tiendas`} en los informes de esos días. Si tienen otros motivos, se mantienen.`,
+      detalleNo: uno
+        ? `La incidencia se queda como está en el informe del ${psFormatearFecha(uno.fecha)}.`
+        : 'Las incidencias se quedan como están en los informes.'
     });
   }
   const texto = mensaje || (uno
-    ? `El siniestro Nº ${uno.id} (${[uno.agencia_nombre, uno.tienda_nombre].filter(Boolean).join(' · ') || 'sin agencia'}) pasará a ANULADO y no se cobrará. No se borra: se conserva con sus fotos, documentos y seguimiento.${otrosCambios ? ' También se guardarán los demás cambios que has hecho en esta ventana.' : ''}${opciones.length ? ' Marca qué más quieres hacer:' : ''}`
-    : `${lista.length} siniestros pasarán a ANULADO y no se cobrarán.${opciones.length ? ' Marca qué más quieres hacer:' : ''}`);
-  const res = await modalConfirmOpciones(texto, opciones, { titulo, icono: '🚫', danger: true, textoOk });
+    ? `${[uno.agencia_nombre, uno.tienda_nombre, psFormatearFecha(uno.fecha)].filter(Boolean).join(' · ')}\n\nNo se cobrará, pero no se borra: se conserva con sus fotos, documentos y seguimiento.${otrosCambios ? '\nTambién se guardarán los demás cambios que has hecho en esta ventana.' : ''}`
+    : `${lista.length} siniestros pasarán a ANULADO y no se cobrarán.`);
+  const res = await modalConfirmOpciones(texto, opciones, { titulo: titulo || (uno ? `Anular siniestro Nº ${uno.id}` : 'Anular siniestros'), icono: '🚫', danger: true, textoOk });
   if (!res) return null;
   return { avisar: !!res.avisar, quitar: !!res.quitar };
 }
@@ -2202,7 +2208,7 @@ async function quitarMotivosSiniestroDeIncidencia(incidenciaId) {
 // Botón 🚫 Anular del detalle. Un siniestro no se borra nunca: pasa a
 // ANULADO y se conserva con su Nº, fotos, documentos y seguimiento. Hace lo
 // mismo que elegir ANULADO en Estado y pulsar Guardar (mismo aviso, con las
-// casillas de avisar a la agencia y de quitar la incidencia).
+// preguntas de avisar a la agencia y de quitar la incidencia).
 let psAnulando = false;
 async function anularPanelSiniestro() {
   if (!panelActivoId || psAnulando) return;

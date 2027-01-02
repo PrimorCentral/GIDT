@@ -98,10 +98,11 @@
     });
   }
 
-  // Como modalConfirm, pero con casillas debajo del mensaje para elegir qué
-  // más hacer (p. ej. al anular un siniestro: "Avisar a la agencia" y
-  // "Quitar los motivos del informe").
-  //   opciones: [{ id, titulo, detalle, marcada = true }]
+  // Como modalConfirm, pero con preguntas de Sí / No debajo del mensaje para
+  // elegir qué más hacer (p. ej. al anular un siniestro: "¿Avisar a la
+  // agencia?" y "¿Quitar la incidencia del informe?").
+  //   opciones: [{ id, titulo, detalleSi, detalleNo, marcada = true }]
+  // Debajo de cada pregunta se explica qué pasa con la respuesta elegida.
   // Devuelve null si se cancela, o un objeto { [id]: true/false } si se acepta.
   function modalConfirmOpciones(mensaje, opciones = [], { titulo = 'Confirmar', danger = false, textoOk = 'Aceptar', textoCancel = 'Cancelar', icono = '' } = {}) {
     return new Promise(resolve => {
@@ -119,11 +120,26 @@
 
       const lista = document.createElement('div');
       lista.className = 'modal-opciones' + (danger ? ' danger' : '');
-      lista.innerHTML = opciones.map(o => `
-        <label class="modal-opcion">
-          <input type="checkbox" data-opcion="${escapeHtml(o.id)}" ${o.marcada === false ? '' : 'checked'}>
-          <span><b>${escapeHtml(o.titulo)}</b>${o.detalle ? `<small>${escapeHtml(o.detalle)}</small>` : ''}</span>
-        </label>`).join('');
+      lista.innerHTML = opciones.map((o, i) => {
+        const si = o.marcada !== false;
+        return `
+        <div class="modal-opcion" role="radiogroup" aria-labelledby="modalOpcion${i}">
+          <div class="modal-opcion-fila">
+            <b id="modalOpcion${i}">${escapeHtml(o.titulo)}</b>
+            <span class="modal-sino">
+              <label><input type="radio" name="modalOpcion${i}" value="no" ${si ? '' : 'checked'}><span>No</span></label>
+              <label><input type="radio" name="modalOpcion${i}" value="si" data-opcion="${escapeHtml(o.id)}" ${si ? 'checked' : ''}><span>Sí</span></label>
+            </span>
+          </div>
+          <small aria-live="polite">${escapeHtml((si ? o.detalleSi : o.detalleNo) || '')}</small>
+        </div>`;
+      }).join('');
+      lista.addEventListener('change', (e) => {
+        const caja = e.target.closest('.modal-opcion');
+        const o = opciones[Array.from(lista.children).indexOf(caja)];
+        if (o) caja.querySelector('small').textContent = (e.target.value === 'si' ? o.detalleSi : o.detalleNo) || '';
+      });
+      modalOverlay.querySelector('.modal-box')?.classList.add('modal-box-opciones');
       if (opciones.length) modalMessageEl.after(lista);
       _abrirModal();
 
@@ -137,6 +153,7 @@
       function limpiar() {
         _cerrarModal();
         lista.remove();
+        modalOverlay.querySelector('.modal-box')?.classList.remove('modal-box-opciones');
         modalTitleEl.classList.remove('modal-title-danger');
         modalOverlay.querySelector('.modal-box')?.classList.remove('modal-box-danger');
         modalBtnOk.removeEventListener('click', onOk);

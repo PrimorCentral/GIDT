@@ -3727,14 +3727,24 @@ button.ic-kpi.sel{ border-color:var(--accent); }
 .he-modal .he-h24.he-h24-mal{ border-color:var(--grave); background:#FFF5F5; }
 @media (max-width:640px){ .he-dias{ flex-wrap:wrap; } .he-dia{ flex:0 0 calc(25% - 5px); } }
 
-/* ===== Modal con casillas (modalConfirmOpciones, ui-modal.js) ===== */
-.modal-opciones{ display:flex; flex-direction:column; gap:8px; margin:12px 0 4px; text-align:left; }
-.modal-opcion{ display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:#fff; cursor:pointer; }
-.modal-opcion:hover{ background:var(--panel-muted); }
-.modal-opcion input{ margin:3px 0 0; flex:0 0 auto; accent-color:var(--accent); }
-.modal-opciones.danger .modal-opcion input{ accent-color:var(--grave); }
-.modal-opcion b{ display:block; font-size:13px; color:var(--ink); }
-.modal-opcion small{ display:block; font-size:12px; color:var(--ink-soft); line-height:1.4; margin-top:2px; font-weight:500; }
+/* ===== Modal con preguntas Sí / No (modalConfirmOpciones, ui-modal.js) ===== */
+.modal-box.modal-box-opciones{ max-width:540px; padding:24px 26px 22px; }
+.modal-box-opciones .modal-icon{ float:left; font-size:26px; margin:0 12px 0 0; }
+.modal-box-opciones .modal-title{ font-size:20px; line-height:26px; margin:0 0 10px; }
+.modal-box-opciones .modal-message{ clear:both; font-size:14.5px; color:var(--ink); margin:0; }
+.modal-opciones{ display:flex; flex-direction:column; gap:10px; margin:18px 0 22px; text-align:left; }
+.modal-opcion{ padding:14px 16px; border:1px solid var(--border); border-radius:12px; background:#fff; }
+.modal-opcion-fila{ display:flex; align-items:center; justify-content:space-between; gap:14px; }
+.modal-opcion b{ font-size:15px; color:var(--ink); }
+.modal-opcion small{ display:block; font-size:13px; color:var(--ink-soft); line-height:1.45; margin-top:8px; font-weight:500; }
+.modal-sino{ display:flex; flex:0 0 auto; border:1px solid #C9D0D8; border-radius:9px; overflow:hidden; }
+.modal-sino label{ position:relative; cursor:pointer; }
+.modal-sino label + label{ border-left:1px solid #C9D0D8; }
+.modal-sino input{ position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+.modal-sino span{ display:block; min-width:52px; padding:8px 12px; text-align:center; font-size:14px; font-weight:700; color:var(--ink-soft); background:#fff; }
+.modal-sino label:hover span{ background:var(--panel-muted); }
+.modal-sino input:checked + span{ background:var(--ink); color:#fff; }
+.modal-sino input:focus-visible + span{ box-shadow:inset 0 0 0 3px var(--accent); }
 
 /* ===== Siniestro modificado después de enviarlo a la agencia ===== */
 /* Siniestros del día */
