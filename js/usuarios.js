@@ -289,6 +289,7 @@
     const rol = usEl('euRol').value;
     usEl('euRolToggle').querySelectorAll('button').forEach(b => b.classList.toggle('activo', b.dataset.rol === rol));
     usEl('euPermisosPanel').hidden = rol !== 'operador';
+    if (fichaUsuario && !fichaUsuario.u) usEl('euPin').placeholder = rol === 'admin' ? 'Mínimo 8 dígitos' : 'Mínimo 4 dígitos';
     usEl('euPermisosNota').hidden = rol === 'operador';
     usEl('euPermisosNota').textContent = rol === 'admin'
       ? 'Un administrador tiene acceso a todo: aquí no hay nada que marcar.'
@@ -369,6 +370,10 @@
     if (!nombre || !usuario) return errorFichaUsuario('Rellena el nombre y el usuario.');
     if (!u && !pin) return errorFichaUsuario('Rellena el PIN.');
     if (pin && pin.length < 4) return errorFichaUsuario('El PIN debe tener al menos 4 dígitos.');
+    // Administradores: PIN de 8 dígitos o más. Los cortos que ya existan
+    // siguen valiendo hasta que se cambien.
+    if (rol === 'admin' && pin && pin.length < 8) return errorFichaUsuario('El PIN de un administrador debe tener al menos 8 dígitos.');
+    if (rol === 'admin' && u && u.rol !== 'admin' && !pin) return errorFichaUsuario('Para hacerlo administrador, ponle un PIN nuevo de al menos 8 dígitos.');
 
     const botones = [usEl('btnGuardarUsuario'), usEl('btnBorrarUsuario')];
     botones.forEach(b => { b.disabled = true; });
@@ -526,6 +531,7 @@
     }
 
     ['muPinActual', 'muPinNuevo', 'muPinRepetir'].forEach(id => { document.getElementById(id).value = ''; });
+    document.getElementById('muPinNuevo').placeholder = s.rol === 'admin' ? 'Mínimo 8 dígitos' : 'Mínimo 4 dígitos';
     document.getElementById('muError').style.display = 'none';
     document.getElementById('btnGuardarMiUsuario').disabled = false;
     document.getElementById('miUsuarioModalOverlay').classList.add('show');
@@ -551,6 +557,7 @@
 
     if (!actual) return fallo('Escribe tu contraseña actual.', 'muPinActual');
     if (!nuevo || nuevo.length < 4) return fallo('La contraseña nueva debe tener al menos 4 dígitos.', 'muPinNuevo');
+    if (s.rol === 'admin' && nuevo.length < 8) return fallo('La contraseña de un administrador debe tener al menos 8 dígitos.', 'muPinNuevo');
     if (nuevo !== repetir) return fallo('Las dos contraseñas nuevas no coinciden.', 'muPinRepetir');
     if (nuevo === actual) return fallo('La contraseña nueva es igual que la actual.', 'muPinNuevo');
 
